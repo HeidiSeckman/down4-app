@@ -114,7 +114,7 @@ function renderAuthScreen() {
     '<span id="link-terms" style="color:#4dd0e1;text-decoration:underline;cursor:pointer;">Terms</span>, ',
     '<span id="link-privacy" style="color:#4dd0e1;text-decoration:underline;cursor:pointer;">Privacy Policy</span>, and ',
     '<span id="link-safety" style="color:#ff1e8a;text-decoration:underline;cursor:pointer;">Meetup Safety Tips</span>.</p>',
-    '<p style="color:#7e8391;font-size:10px;margin-top:10px;">Support & Safety: support@down4.app • © 2026 Down4</p>',
+    '<p style="color:#7e8391;font-size:10px;margin-top:10px;">Support & Safety: down4support@lexsocial.space • © 2026 Down4</p>',
     '</div>'
   ].join('');
 
@@ -560,6 +560,7 @@ function renderProfile() {
   const genderPills = buildPillRow('I AM', ['Woman', 'Man', 'Non-binary'], myVibeProfile.gender, 'gender-pill');
   const prefPills = buildPillRow('DOWN 4', ['Women', 'Men', 'Everyone'], myVibeProfile.interestedIn, 'pref-pill');
   const tagPills = buildPillRow('MY VIBES (PICK UP TO 5)', VIBE_TAG_OPTIONS, myVibeProfile.vibeTags, 'tag-pill');
+
   container.innerHTML = [
     '<div class="card" style="text-align:center;">',
     '<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:10px;font-weight:800;color:#ff1e8a;border:1px solid #ff1e8a;padding:3px 8px;border-radius:999px;">18+ ONLY</span><button type="button" id="btn-view-public" style="background:rgba(77,208,225,0.15);border:1px solid #4dd0e1;color:#4dd0e1;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:800;cursor:pointer;">👁 VIEW MY PAGE</button></div>',
@@ -582,7 +583,6 @@ function renderProfile() {
     '<button type="button" id="btn-delete-acct" style="background:none;border:none;color:#ff4d6d;font-size:12px;font-weight:700;cursor:pointer;">Delete Account</button>',
     '</div></div>'
   ].join('');
-
   document.querySelectorAll('.gender-pill').forEach(function(b) {
     b.onclick = function() { myVibeProfile.gender = b.getAttribute('data-val'); renderProfile(); };
   });
@@ -598,6 +598,7 @@ function renderProfile() {
       renderProfile();
     };
   });
+
   const fileInput = document.getElementById('photo-file-input');
   document.getElementById('btn-upload-photo').onclick = function() { fileInput.click(); };
   document.getElementById('profile-main-avatar').onclick = function() { fileInput.click(); };
