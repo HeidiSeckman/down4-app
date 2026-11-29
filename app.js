@@ -22,7 +22,7 @@ const container = document.getElementById('screen-container');
 const navButtons = document.querySelectorAll('.nav-btn');
 
 function getYoutubeEmbedBase() {
-  return 'https://' + '://youtube-nocookie.com' + '/embed/';
+  return window.location.protocol + '//://youtube-nocookie.com';
 }
 
 function extractYouTubeId(url) {
@@ -79,8 +79,10 @@ async function handleAuth(mode) {
     if (res.error) { alert(res.error.message); return; }
     currentUser = res.data.user;
   }
-  document.getElementById('auth-pill').textContent = '● LIVE SYNC';
+  document.getElementById('auth-pill').textContent = '● ONLINE';
   await loadSupabaseData();
+  navButtons.forEach(function(b) { b.classList.remove('active'); });
+  document.querySelector('[data-tab="profile"]').classList.add('active');
   renderProfile();
 }
 async function loadSupabaseData() {
@@ -205,7 +207,7 @@ async function deleteAccountPermanently() {
   if (res.error) { alert('Error: ' + res.error.message); return; }
   await sbClient.auth.signOut();
   currentUser = null;
-  document.getElementById('auth-pill').textContent = '● SIGN IN';
+  document.getElementById('auth-pill').textContent = 'LOGIN';
   alert('Your account has been permanently deleted.');
   renderAuthScreen();
 }
@@ -264,7 +266,7 @@ function renderProfile() {
   document.getElementById('btn-signout').onclick = async function() {
     await sbClient.auth.signOut();
     currentUser = null;
-    document.getElementById('auth-pill').textContent = '● SIGN IN';
+    document.getElementById('auth-pill').textContent = 'LOGIN';
     renderAuthScreen();
   };
   document.getElementById('btn-delete-acct').onclick = deleteAccountPermanently;
@@ -283,20 +285,33 @@ navButtons.forEach(function(btn) {
   };
 });
 
-document.getElementById('auth-pill').onclick = function() { renderAuthScreen(); };
+document.getElementById('auth-pill').onclick = function() {
+  if (!currentUser) {
+    renderAuthScreen();
+  } else {
+    isPreviewingMyPage = false;
+    navButtons.forEach(function(b) { b.classList.remove('active'); });
+    document.querySelector('[data-tab="profile"]').classList.add('active');
+    renderProfile();
+  }
+};
+
 renderAuthScreen();
 
 (function loadSupabaseSdk() {
   const s = document.createElement('script');
-  s.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/@supabase/supabase-js@2';
+  s.src = window.location.protocol + '//cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
   s.onload = function() {
     if (SUPABASE_URL.indexOf('https://') === 0 && window.supabase) {
       sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       sbClient.auth.getSession().then(function(res) {
         if (res.data && res.data.session) {
           currentUser = res.data.session.user;
-          document.getElementById('auth-pill').textContent = '● LIVE SYNC';
+          document.getElementById('auth-pill').textContent = '● ONLINE';
           loadSupabaseData().then(renderDrop);
+        } else {
+          document.getElementById('auth-pill').textContent = 'LOGIN';
+          renderAuthScreen();
         }
       });
     }
