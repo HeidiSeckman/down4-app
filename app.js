@@ -94,7 +94,6 @@ function openLegalModal(title, bodyText) {
   document.getElementById('close-legal-modal').onclick = function() { modal.remove(); };
   modal.onclick = function(e) { if (e.target === modal) modal.remove(); };
 }
-
 function renderAuthScreen() {
   currentUser = null;
   activeChatId = null;
@@ -115,6 +114,7 @@ function renderAuthScreen() {
     '<span id="link-privacy" style="color:#4dd0e1;text-decoration:underline;cursor:pointer;">Privacy Policy</span>, and ',
     '<span id="link-safety" style="color:#ff1e8a;text-decoration:underline;cursor:pointer;">Meetup Safety Tips</span>.</p>',
     '<p style="color:#7e8391;font-size:10px;margin-top:10px;">Support & Safety: down4support@lexsocial.space • © 2026 Down4</p>',
+    '<div style="margin-top:12px;"><span style="display:inline-block;font-size:10px;font-weight:700;letter-spacing:1px;color:#4dd0e1;background:rgba(77,208,225,0.08);border:1px solid rgba(77,208,225,0.3);padding:4px 12px;border-radius:999px;">Powered by <span style="color:#ff1e8a;font-weight:800;">LeX Social</span></span></div>',
     '</div>'
   ].join('');
 
