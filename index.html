@@ -22,7 +22,7 @@ const container = document.getElementById('screen-container');
 const navButtons = document.querySelectorAll('.nav-btn');
 
 function getYoutubeEmbedBase() {
-  return 'https://' + '://youtube-nocookie.com' + '/embed/';
+  return window.location.protocol + '//://youtube-nocookie.com';
 }
 
 function extractYouTubeId(url) {
@@ -81,6 +81,8 @@ async function handleAuth(mode) {
   }
   document.getElementById('auth-pill').textContent = '● ONLINE';
   await loadSupabaseData();
+  navButtons.forEach(function(b) { b.classList.remove('active'); });
+  document.querySelector('[data-tab="profile"]').classList.add('active');
   renderProfile();
 }
 async function loadSupabaseData() {
@@ -298,7 +300,7 @@ renderAuthScreen();
 
 (function loadSupabaseSdk() {
   const s = document.createElement('script');
-  s.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/@supabase/supabase-js@2';
+  s.src = window.location.protocol + '//cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
   s.onload = function() {
     if (SUPABASE_URL.indexOf('https://') === 0 && window.supabase) {
       sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
