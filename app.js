@@ -22,7 +22,7 @@ const container = document.getElementById('screen-container');
 const navButtons = document.querySelectorAll('.nav-btn');
 
 function getYoutubeEmbedBase() {
-  return window.location.protocol + '//://youtube-nocookie.com';
+  return window.location.protocol + '//' + '://youtube-nocookie.com' + '/embed/';
 }
 
 function extractYouTubeId(url) {
@@ -60,7 +60,7 @@ function renderAuthScreen(pendingEmail) {
 
 async function handleAuth(mode) {
   if (!sbClient) {
-    alert('Paste your real Supabase URL and Anon Key into lines 1 and 2 of app.js first.');
+    alert('Supabase is still connecting. Wait one second and try again.');
     return;
   }
   const email = document.getElementById('auth-email').value.trim();
