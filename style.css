@@ -1,9 +1,9 @@
 :root {
   --bg-dark: #050508;
   --card-bg: #0f1018;
-  --magenta: #d81b7a;
+  --magenta: #ff1e8a;
   --cyan: #4dd0e1;
-  --chrome: linear-gradient(90deg, #6e727d 0%, #c8ccd6 50%, #ffffff 100%);
+  --chrome: linear-gradient(90deg, #7e8391 0%, #d4d8e2 50%, #ffffff 100%);
   --text-main: #f4f5f8;
   --text-muted: #9aa0b2;
 }
@@ -27,7 +27,7 @@ body {
   width: 100%;
   max-width: 430px;
   min-height: 100vh;
-  background: radial-gradient(circle at top right, rgba(216, 27, 122, 0.14), transparent 45%),
+  background: radial-gradient(circle at top right, rgba(255, 30, 138, 0.14), transparent 45%),
               radial-gradient(circle at bottom left, rgba(77, 208, 225, 0.12), transparent 45%),
               var(--bg-dark);
   border-left: 1px solid rgba(255, 255, 255, 0.08);
@@ -43,7 +43,7 @@ body {
   align-items: center;
   padding: 14px 18px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(5, 5, 8, 0.9);
+  background: rgba(5, 5, 8, 0.92);
   backdrop-filter: blur(12px);
   position: sticky;
   top: 0;
@@ -57,10 +57,10 @@ body {
 }
 
 .mini-logo {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
-  border: 1px solid rgba(216, 27, 122, 0.5);
+  border: 1px solid rgba(255, 30, 138, 0.5);
 }
 
 .brand-title {
@@ -82,57 +82,148 @@ body {
   font-weight: 700;
   letter-spacing: 1px;
   color: var(--cyan);
-  background: rgba(77, 208, 225, 0.12);
-  border: 1px solid rgba(77, 208, 225, 0.4);
-  padding: 4px 10px;
+  background: rgba(77, 208, 225, 0.1);
+  border: 1px solid rgba(77, 208, 225, 0.5);
+  box-shadow: 0 0 12px rgba(77, 208, 225, 0.25);
+  padding: 5px 12px;
   border-radius: 999px;
 }
 
 .screen-body {
   flex: 1;
-  padding: 16px 16px 84px;
+  padding: 16px 16px 92px;
   overflow-y: auto;
 }
 
-.card {
-  background: var(--card-bg);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 20px;
-  padding: 18px;
-  margin-bottom: 16px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
-  transition: transform 0.2s ease, border-color 0.2s ease;
+.drop-card {
+  position: relative;
+  height: 470px;
+  border-radius: 26px;
+  overflow: hidden;
+  margin-bottom: 18px;
+  border: 1px solid rgba(255, 30, 138, 0.35);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85);
+  background: linear-gradient(145deg, #1b1026 0%, #0d1522 50%, #090a10 100%);
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
 }
 
-.card:hover {
-  border-color: rgba(216, 27, 122, 0.6);
+.drop-overlay {
+  background: linear-gradient(180deg, rgba(5, 5, 8, 0.1) 0%, rgba(8, 9, 15, 0.9) 35%, rgba(5, 5, 8, 0.99) 100%);
+  padding: 22px 18px 18px;
+}
+
+.match-badge {
+  color: #f4f5f8;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--magenta);
+  background: rgba(255, 30, 138, 0.14);
+  box-shadow: 0 0 14px rgba(255, 30, 138, 0.45);
+}
+
+.anthem-bar {
+  position: relative;
+  margin: 12px 0;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(77, 208, 225, 0.5);
+  background: rgba(15, 22, 32, 0.85);
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  overflow: hidden;
+}
+
+.anthem-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 62%;
+  background: linear-gradient(90deg, rgba(77, 208, 225, 0.55), rgba(77, 208, 225, 0.15));
+  z-index: 0;
+}
+
+.anthem-text {
+  position: relative;
+  z-index: 1;
 }
 
 .vibe-tag {
   display: inline-block;
   font-size: 12px;
   font-weight: 600;
-  color: var(--cyan);
-  background: rgba(77, 208, 225, 0.1);
-  border: 1px solid rgba(77, 208, 225, 0.35);
-  padding: 5px 11px;
+  color: #e4f8fb;
+  background: rgba(77, 208, 225, 0.08);
+  border: 1px solid rgba(77, 208, 225, 0.55);
+  padding: 5px 12px;
   border-radius: 999px;
-  margin: 4px 4px 0 0;
+  margin: 4px 6px 0 0;
 }
 
-.btn-primary {
+.card {
+  background: var(--card-bg);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 22px;
+  padding: 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+}
+
+.btn-glow {
   width: 100%;
-  margin-top: 14px;
-  padding: 13px;
+  margin-top: 16px;
+  padding: 15px;
   border: none;
-  border-radius: 14px;
-  font-weight: 800;
+  border-radius: 999px;
+  font-weight: 900;
   font-size: 14px;
-  letter-spacing: 0.8px;
-  color: #ffffff;
-  background: linear-gradient(135deg, var(--magenta), #9c1458);
-  box-shadow: 0 0 18px rgba(216, 27, 122, 0.45);
+  letter-spacing: 1px;
+  color: #050508;
+  background: linear-gradient(90deg, #ff1e8a 0%, #ff4da6 100%);
+  box-shadow: 0 0 24px rgba(255, 30, 138, 0.7);
   cursor: pointer;
+}
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  display: none;
+  justify-content: center;
+  align-items: flex-end;
+  z-index: 30;
+}
+
+.drawer-backdrop.open {
+  display: flex;
+}
+
+.plan-drawer {
+  width: 100%;
+  max-width: 430px;
+  background: #0d0e16;
+  border-top: 1px solid rgba(255, 30, 138, 0.6);
+  border-radius: 26px 26px 0 0;
+  padding: 22px 18px 28px;
+}
+
+.neon-input {
+  width: 100%;
+  background: #06070c;
+  border: 1px solid rgba(77, 208, 225, 0.45);
+  border-radius: 14px;
+  padding: 12px 14px;
+  color: #ffffff;
+  font-size: 14px;
+  margin-top: 10px;
+  outline: none;
 }
 
 .bottom-nav {
@@ -142,10 +233,11 @@ body {
   max-width: 430px;
   display: flex;
   justify-content: space-around;
-  background: rgba(10, 11, 17, 0.96);
+  background: rgba(8, 9, 14, 0.96);
   border-top: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 10px 6px;
+  padding: 12px 6px;
   backdrop-filter: blur(14px);
+  z-index: 20;
 }
 
 .nav-btn {
@@ -155,10 +247,22 @@ body {
   font-size: 12px;
   font-weight: 700;
   padding: 6px 10px;
+  position: relative;
   cursor: pointer;
 }
 
 .nav-btn.active {
   color: var(--cyan);
-  text-shadow: 0 0 10px rgba(77, 208, 225, 0.6);
+}
+
+.nav-btn.active::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 16%;
+  right: 16%;
+  height: 2.5px;
+  border-radius: 999px;
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
 }
