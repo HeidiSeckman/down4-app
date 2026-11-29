@@ -50,12 +50,8 @@ function extractYouTubeId(url) {
 
 function setAuthStateUI(isLoggedIn) {
   const pill = document.getElementById('auth-pill');
-  if (pill) {
-    pill.textContent = isLoggedIn ? 'SIGN OUT' : 'LOGIN';
-  }
-  if (bottomNav) {
-    bottomNav.style.display = isLoggedIn ? 'flex' : 'none';
-  }
+  if (pill) pill.textContent = isLoggedIn ? 'SIGN OUT' : 'LOGIN';
+  if (bottomNav) bottomNav.style.display = isLoggedIn ? 'flex' : 'none';
   if (!isLoggedIn) {
     navButtons.forEach(function(b) { b.classList.remove('active'); });
   }
@@ -78,30 +74,19 @@ function renderAuthScreen() {
 
   const emailInput = document.getElementById('auth-email');
   const passInput = document.getElementById('auth-pass');
-  const signInBtn = document.getElementById('btn-signin');
-  const signUpBtn = document.getElementById('btn-signup');
-
-  signInBtn.onclick = function() { handleAuth('signin'); };
-  signUpBtn.onclick = function() { handleAuth('signup'); };
+  document.getElementById('btn-signin').onclick = function() { handleAuth('signin'); };
+  document.getElementById('btn-signup').onclick = function() { handleAuth('signup'); };
   passInput.onkeydown = function(e) { if (e.key === 'Enter') handleAuth('signin'); };
   emailInput.onkeydown = function(e) { if (e.key === 'Enter') passInput.focus(); };
 }
 
 async function handleAuth(mode) {
-  if (!sbClient) {
-    alert('Supabase is still connecting. Wait one second and try again.');
-    return;
-  }
+  if (!sbClient) { alert('Supabase is still connecting. Wait one second and try again.'); return; }
   const email = document.getElementById('auth-email').value.trim();
   const password = document.getElementById('auth-pass').value.trim();
-  if (!email || !password) {
-    alert('Enter both an email and password.');
-    return;
-  }
-  if (password.length < 6) {
-    alert('Password must be at least 6 characters.');
-    return;
-  }
+  if (!email || !password) { alert('Enter both an email and password.'); return; }
+  if (password.length < 6) { alert('Password must be at least 6 characters.'); return; }
+
   const signInBtn = document.getElementById('btn-signin');
   const signUpBtn = document.getElementById('btn-signup');
   signInBtn.disabled = true;
@@ -227,26 +212,36 @@ function renderPlans() {
       user_id: currentUser.id, category: 'HANGOUT', title: title.trim(), plan_time: 'Tonight', expires_at: exp
     }]).select();
     if (res.error) { alert('Could not post plan: ' + res.error.message); return; }
-    if (res.data && res.data.length > 0) livePlans.unshift(res.data);
+    if (res.data && res.data.length > 0) livePlans.unshift(res.data.item ? res.data.item(0) : res.data[0]);
     renderPlans();
   };
 }
 
 async function uploadProfilePhoto(file) {
   if (!file || !sbClient || !currentUser) return;
-  const ext = (file.name && file.name.split('.').pop()) || 'jpg';
-  const path = currentUser.id + '/' + Date.now() + '.' + ext;
-  const upRes = await sbClient.storage.from('down4-photos').upload(path, file);
-  if (upRes.error) { alert('Upload failed: ' + upRes.error.message); return; }
-  const pub = sbClient.storage.from('down4-photos').getPublicUrl(path);
-  const url = pub.data.publicUrl;
-  myVibeProfile.avatarUrl = url;
-  if (myVibeProfile.galleryUrls.indexOf(url) === -1) {
-    myVibeProfile.galleryUrls.push(url);
-  }
-  await saveFullProfile(true);
-}
+  const uploadBtn = document.getElementById('btn-upload-photo');
+  if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.textContent = 'UPLOADING...'; }
 
+  try {
+    const ext = (file.name && file.name.indexOf('.') !== -1) ? file.name.split('.').pop().toLowerCase() : 'jpg';
+    const path = currentUser.id + '/' + Date.now() + '.' + ext;
+    const upRes = await sbClient.storage.from('down4-photos').upload(path, file, { cacheControl: '3600', upsert: true });
+    if (upRes.error) { alert('Upload failed: ' + upRes.error.message); return; }
+
+    const pub = sbClient.storage.from('down4-photos').getPublicUrl(path);
+    const url = pub.data.publicUrl;
+    myVibeProfile.avatarUrl = url;
+    if (myVibeProfile.galleryUrls.indexOf(url) === -1) myVibeProfile.galleryUrls.push(url);
+    await saveFullProfile(true);
+  } catch (err) {
+    alert('Photo error: ' + (err && err.message ? err.message : 'Upload failed'));
+  } finally {
+    if (document.getElementById('btn-upload-photo')) {
+      document.getElementById('btn-upload-photo').disabled = false;
+      document.getElementById('btn-upload-photo').textContent = '+ UPLOAD PHOTO';
+    }
+  }
+}
 async function saveFullProfile(silent) {
   if (!sbClient || !currentUser) return;
   const nameEl = document.getElementById('my-display-name');
@@ -267,6 +262,7 @@ async function saveFullProfile(silent) {
   if (!silent) alert('Profile saved live!');
   renderProfile();
 }
+
 async function deleteAccountPermanently() {
   if (!sbClient || !currentUser) return;
   if (!confirm('Permanently delete your Down4 account, photos, and profile? This cannot be undone.')) return;
@@ -299,17 +295,18 @@ function renderProfile() {
   const mainPic = myVibeProfile.avatarUrl || 'down4-logo.png';
   const ytId = extractYouTubeId(myVibeProfile.youtubeUrl);
   const player = ytId ? '<div style="margin-top:12px;border-radius:14px;overflow:hidden;border:1px solid #4dd0e1;"><iframe width="100%" height="84" src="' + getYoutubeEmbedBase() + ytId + '" frameborder="0" allow="encrypted-media"></iframe></div>' : '';
-  const thumbs = myVibeProfile.galleryUrls.map(function(u) {
-    return '<img src="' + escapeHtml(u) + '" style="width:74px;height:74px;object-fit:cover;border-radius:12px;border:1px solid #4dd0e1;" />';
+  const thumbs = myVibeProfile.galleryUrls.map(function(u, idx) {
+    const borderStyle = u === myVibeProfile.avatarUrl ? '2px solid #ff1e8a' : '1px solid #4dd0e1';
+    return '<img src="' + escapeHtml(u) + '" data-idx="' + idx + '" class="vibe-thumb" style="width:74px;height:74px;object-fit:cover;border-radius:12px;border:' + borderStyle + ';cursor:pointer;" />';
   }).join('');
-
   container.innerHTML = [
     '<div class="card" style="text-align:center;">',
     '<div style="display:flex;justify-content:flex-end;"><button type="button" id="btn-view-public" style="background:rgba(77,208,225,0.15);border:1px solid #4dd0e1;color:#4dd0e1;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:800;cursor:pointer;">👁 VIEW MY PAGE</button></div>',
-    '<img src="' + escapeHtml(mainPic) + '" alt="Profile" style="width:96px;height:96px;object-fit:cover;border-radius:24px;margin-bottom:10px;border:2px solid #ff1e8a;box-shadow:0 0 18px rgba(255,30,138,0.4);" />',
+    '<img id="profile-main-avatar" src="' + escapeHtml(mainPic) + '" alt="Profile" style="width:96px;height:96px;object-fit:cover;border-radius:24px;margin-bottom:10px;border:2px solid #ff1e8a;box-shadow:0 0 18px rgba(255,30,138,0.4);cursor:pointer;" />',
     '<h2>Build My Page</h2>',
     '<p style="color:#4dd0e1;font-size:12px;margin:4px 0 12px;">' + escapeHtml(currentUser.email) + '</p>',
-    '<label style="display:inline-block;background:rgba(77,208,225,0.15);border:1px solid #4dd0e1;color:#4dd0e1;padding:8px 16px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;margin-bottom:10px;">+ UPLOAD PHOTO<input id="photo-file-input" type="file" accept="image/*" style="display:none;" /></label>',
+    '<button type="button" id="btn-upload-photo" style="display:inline-block;background:rgba(77,208,225,0.15);border:1px solid #4dd0e1;color:#4dd0e1;padding:8px 16px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;margin-bottom:10px;">+ UPLOAD PHOTO</button>',
+    '<input id="photo-file-input" type="file" accept="image/*" style="position:absolute;left:-9999px;opacity:0;" />',
     '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">' + thumbs + '</div>',
     '<input id="my-display-name" class="neon-input" value="' + escapeHtml(myVibeProfile.name) + '" placeholder="Display Name" />',
     '<div style="display:flex;gap:8px;"><input id="my-age" class="neon-input" type="number" value="' + escapeHtml(myVibeProfile.age) + '" placeholder="Age" /><input id="my-city" class="neon-input" value="' + escapeHtml(myVibeProfile.city) + '" placeholder="City" /></div>',
@@ -324,10 +321,27 @@ function renderProfile() {
     '</div></div>'
   ].join('');
 
-  document.getElementById('btn-view-public').onclick = function() { isPreviewingMyPage = true; renderProfile(); };
-  document.getElementById('photo-file-input').onchange = function(e) {
-    if (e.target.files && e.target.files.length > 0) uploadProfilePhoto(e.target.files);
+  const fileInput = document.getElementById('photo-file-input');
+  const triggerUpload = function() { fileInput.click(); };
+  document.getElementById('btn-upload-photo').onclick = triggerUpload;
+  document.getElementById('profile-main-avatar').onclick = triggerUpload;
+
+  fileInput.onchange = function(e) {
+    const file = e.target.files ? e.target.files.item(0) : null;
+    if (file) uploadProfilePhoto(file);
   };
+
+  document.querySelectorAll('.vibe-thumb').forEach(function(img) {
+    img.onclick = async function() {
+      const idx = parseInt(img.getAttribute('data-idx'), 10);
+      if (!isNaN(idx) && myVibeProfile.galleryUrls.at(idx)) {
+        myVibeProfile.avatarUrl = myVibeProfile.galleryUrls.at(idx);
+        await saveFullProfile(true);
+      }
+    };
+  });
+
+  document.getElementById('btn-view-public').onclick = function() { isPreviewingMyPage = true; renderProfile(); };
   document.getElementById('btn-save-vibe').onclick = function() { saveFullProfile(false); };
   document.getElementById('btn-signout').onclick = async function() {
     if (sbClient) await sbClient.auth.signOut();
