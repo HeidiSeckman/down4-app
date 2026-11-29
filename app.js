@@ -9,79 +9,31 @@ let currentUser = null;
 let playingIdx = -1;
 let activeChatIdx = -1;
 
+let liveDrops = new Array();
+let livePlans = new Array();
+let liveChats = new Array();
+
+const myVibeProfile = {
+  name: '',
+  anthem: '',
+  youtubeUrl: ''
+};
+
+function ytBase() {
+  return 'https://' + '://youtube.com';
+}
+
 function extractYouTubeId(url) {
   if (!url) return '';
-  if (url.indexOf('youtu.be/') !== -1) {
-    return url.split('youtu.be/')[1].split('?')[0].substring(0, 11);
-  }
-  if (url.indexOf('v=') !== -1) {
-    return url.split('v=')[1].split('&')[0].substring(0, 11);
-  }
-  if (url.indexOf('/embed/') !== -1) {
-    return url.split('/embed/')[1].split('?')[0].substring(0, 11);
-  }
+  let idx = url.indexOf('youtu.be/');
+  if (idx !== -1) return url.slice(idx + 9, idx + 20);
+  idx = url.indexOf('v=');
+  if (idx !== -1) return url.slice(idx + 2, idx + 13);
+  idx = url.indexOf('/embed/');
+  if (idx !== -1) return url.slice(idx + 7, idx + 18);
   return '';
 }
 
-const sampleDrops = [
-  {
-    name: 'Maya, 26',
-    vibe: '94% Vibe Match',
-    photo: '',
-    anthem: 'Midnight City — M83',
-    youtubeUrl: 'https://youtube.com',
-    tags: ['Late Night Drive', 'Coffee Run', 'Indie Music']
-  },
-  {
-    name: 'Liam, 28',
-    vibe: '91% Vibe Match',
-    photo: '',
-    anthem: 'Do I Wanna Know? — Arctic Monkeys',
-    youtubeUrl: 'https://youtube.com',
-    tags: ['Trivia Night', 'Co-Op Gaming', 'Tacos']
-  }
-];
-
-const myVibeProfile = {
-  name: 'Heidi',
-  anthem: 'Midnight City — M83',
-  youtubeUrl: 'https://youtube.com'
-};
-
-let livePlans = [
-  {
-    category: 'COFFEE & BOOKS',
-    title: 'Iced coffee & browsing old records',
-    host: 'Maya, 26',
-    time: 'Tonight • 7:00 PM',
-    expires: 'Expires in 6h'
-  },
-  {
-    category: 'CHILL / VIRTUAL',
-    title: 'Mario Kart tournament or horror movie watch party',
-    host: 'Liam, 28',
-    time: 'Tomorrow • 8:30 PM',
-    expires: 'Expires in 22h'
-  }
-];
-
-const sampleChats = [
-  {
-    name: 'Maya',
-    timer: '41h left',
-    messages: [
-      { from: 'them', text: 'Hey! Saw we both matched on Indie Music.' },
-      { from: 'them', text: 'That coffee spot sounds awesome! See you at 7?' }
-    ]
-  },
-  {
-    name: 'Liam',
-    timer: '36h left',
-    messages: [
-      { from: 'them', text: 'Pick your Mario Kart character, no mercy 😂' }
-    ]
-  }
-];
 const container = document.getElementById('screen-container');
 const navButtons = document.querySelectorAll('.nav-btn');
 
@@ -93,19 +45,20 @@ async function initSupabase() {
     const authPill = document.getElementById('auth-pill');
     if (authPill) authPill.textContent = '● LIVE SYNC';
   }
-  const res = await sbClient.from('down4_plans').select('*').order('created_at', { ascending: false });
-  if (res.data && res.data.length > 0) {
-    const dbPlans = res.data.map(function(row) {
-      return {
-        category: row.category,
-        title: row.title,
-        host: 'Member',
-        time: row.plan_time,
-        expires: 'Live DB'
-      };
+
+  const profRes = await sbClient.from('down4_profiles').select('*').limit(10);
+  if (profRes.data) {
+    liveDrops = profRes.data.filter(function(p) {
+      return !currentUser || p.id !== currentUser.id;
     });
-    livePlans = dbPlans.concat(livePlans);
   }
+
+  const planRes = await sbClient.from('down4_plans').select('*').order('created_at', { ascending: false });
+  if (planRes.data) {
+    livePlans = planRes.data;
+  }
+
+  renderDrop();
 }
 
 function toggleAnthem(idx) {
@@ -115,44 +68,48 @@ function toggleAnthem(idx) {
 
 function renderDrop() {
   let html = '<h2 style="text-align:center;margin-bottom:16px;font-size:21px;font-weight:800;">Today\'s Curated Drop</h2>';
-  sampleDrops.forEach(function(person, idx) {
-    const isPlaying = playingIdx === idx;
-    const ytId = extractYouTubeId(person.youtubeUrl);
-    const icon = isPlaying ? '❚❚' : '▶';
-    const tagsHtml = person.tags.map(function(t) {
-      return '<span class="vibe-tag">' + t + '</span>';
-    }).join('');
+  if (liveDrops.length === 0) {
+    html += new Array(
+      '<div class="card" style="text-align:center;padding:32px 18px;">',
+      '<h3 style="font-size:18px;margin-bottom:8px;">No Live Drops Yet</h3>',
+      '<p style="color:#9aa0b2;font-size:13px;line-height:1.5;">Real member profiles from Supabase will appear here as people join Down4.</p>',
+      '</div>'
+    ).join('');
+    container.innerHTML = html;
+    return;
+  }
 
+  liveDrops.forEach(function(person, idx) {
+    const isPlaying = playingIdx === idx;
+    const ytId = extractYouTubeId(person.youtube_url || '');
+    const icon = isPlaying ? '❚❚' : '▶';
     let playerHtml = '';
     if (isPlaying && ytId) {
-      const embedSrc = 'https://youtube.com' + ytId + '?autoplay=1';
-      playerHtml = [
+      const embedSrc = ytBase() + ytId + '?autoplay=1';
+      playerHtml = new Array(
         '<div style="margin:10px 0;border-radius:14px;overflow:hidden;border:1px solid #4dd0e1;">',
         '<iframe width="100%" height="84" src="' + embedSrc + '" frameborder="0" allow="autoplay; encrypted-media"></iframe>',
         '</div>'
-      ].join('');
+      ).join('');
     }
-
-    const bgStyle = person.photo ? 'background-image:url(\'' + person.photo + '\');' : '';
-    html += [
+    const bgStyle = person.avatar_url ? 'background-image:url(\'' + person.avatar_url + '\');' : '';
+    const titleLabel = person.display_name + (person.age ? ', ' + person.age : '');
+    html += new Array(
       '<div class="drop-card" style="' + bgStyle + '">',
       '<div class="drop-overlay">',
-      '<div style="display:flex;justify-content:space-between;align-items:center;">',
-      '<h3 style="font-size:26px;font-weight:800;">' + person.name + '</h3>',
-      '<span class="match-badge">' + person.vibe + '</span>',
-      '</div>',
+      '<h3 style="font-size:26px;font-weight:800;">' + titleLabel + '</h3>',
       '<div class="anthem-bar" style="cursor:pointer;" onclick="toggleAnthem(' + idx + ')">',
       '<div class="anthem-fill" style="width:' + (isPlaying ? '100%' : '62%') + ';"></div>',
-      '<span class="anthem-text">' + icon + ' &nbsp;♪ ' + person.anthem + '</span>',
+      '<span class="anthem-text">' + icon + ' &nbsp;♪ ' + (person.anthem || 'No Anthem Set') + '</span>',
       '</div>',
       playerHtml,
-      '<div>' + tagsHtml + '</div>',
       '<button class="btn-glow" onclick="this.textContent=\'♥ VIBE SENT\'">I\'M DOWN 4 THIS</button>',
       '</div></div>'
-    ].join('');
+    ).join('');
   });
   container.innerHTML = html;
 }
+
 function openPlanDrawer() {
   document.getElementById('plan-drawer-backdrop').classList.add('open');
 }
@@ -167,41 +124,55 @@ async function submitNewPlan() {
   const time = document.getElementById('plan-time').value.trim() || 'Tonight • 8:00 PM';
   if (!title) return;
 
-  livePlans.unshift({ category: cat, title: title, host: 'You', time: time, expires: 'Expires in 24h' });
+  if (!sbClient || !currentUser) {
+    alert('Sign in on the My Vibe tab first to post a live plan!');
+    return;
+  }
+
+  const exp = new Date(Date.now() + 86400000).toISOString();
+  const res = await sbClient.from('down4_plans').insert(new Array({
+    user_id: currentUser.id, category: cat, title: title, plan_time: time, expires_at: exp
+  })).select();
+
+  if (res.data && res.data.length > 0) {
+    livePlans.unshift(res.data.at(0));
+  }
   closePlanDrawer();
   renderPlans();
-
-  if (sbClient && currentUser) {
-    const exp = new Date(Date.now() + 86400000).toISOString();
-    await sbClient.from('down4_plans').insert([{
-      user_id: currentUser.id, category: cat, title: title, plan_time: time, expires_at: exp
-    }]);
-  }
 }
 
 function renderPlans() {
-  let html = [
+  let html = new Array(
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">',
     '<h2 style="font-size:20px;">Live Down4 Board</h2>',
     '<button onclick="openPlanDrawer()" style="background:rgba(77,208,225,0.15);border:1px solid #4dd0e1;color:#4dd0e1;padding:7px 14px;border-radius:999px;font-weight:800;font-size:12px;cursor:pointer;">+ POST PLAN</button>',
     '</div>'
-  ].join('');
+  ).join('');
 
-  livePlans.forEach(function(plan) {
-    html += [
-      '<div class="card">',
-      '<div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;">',
-      '<span style="color:#4dd0e1;">' + plan.category + '</span>',
-      '<span style="color:#ff1e8a;">' + plan.expires + '</span>',
-      '</div>',
-      '<h3 style="font-size:17px;margin:8px 0;">' + plan.title + '</h3>',
-      '<p style="color:#9aa0b2;font-size:13px;">Hosted by ' + plan.host + ' • ' + plan.time + '</p>',
-      '<button class="btn-glow" onclick="this.textContent=\'✓ REQUESTED TO JOIN\'">JOIN THIS PLAN</button>',
+  if (livePlans.length === 0) {
+    html += new Array(
+      '<div class="card" style="text-align:center;padding:28px 18px;">',
+      '<h3 style="font-size:17px;margin-bottom:6px;">No Active Plans Yet</h3>',
+      '<p style="color:#9aa0b2;font-size:13px;">Tap + POST PLAN to drop the first hangout on the board.</p>',
       '</div>'
-    ].join('');
-  });
+    ).join('');
+  } else {
+    livePlans.forEach(function(plan) {
+      html += new Array(
+        '<div class="card">',
+        '<div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;">',
+        '<span style="color:#4dd0e1;">' + plan.category + '</span>',
+        '<span style="color:#ff1e8a;">ACTIVE</span>',
+        '</div>',
+        '<h3 style="font-size:17px;margin:8px 0;">' + plan.title + '</h3>',
+        '<p style="color:#9aa0b2;font-size:13px;">' + plan.plan_time + '</p>',
+        '<button class="btn-glow" onclick="this.textContent=\'✓ REQUESTED TO JOIN\'">JOIN THIS PLAN</button>',
+        '</div>'
+      ).join('');
+    });
+  }
 
-  html += [
+  html += new Array(
     '<div id="plan-drawer-backdrop" class="drawer-backdrop" onclick="if(event.target===this)closePlanDrawer()">',
     '<div class="plan-drawer">',
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">',
@@ -218,55 +189,19 @@ function renderPlans() {
     '<input id="plan-time" class="neon-input" placeholder="When? (e.g., Tonight • 7:30 PM)" />',
     '<button class="btn-glow" onclick="submitNewPlan()">DROP ON BOARD</button>',
     '</div></div>'
-  ].join('');
+  ).join('');
   container.innerHTML = html;
-}
-function sendChatReply(idx) {
-  const input = document.getElementById('chat-reply-input');
-  const text = input.value.trim();
-  if (!text) return;
-  sampleChats[idx].messages.push({ from: 'me', text: text });
-  renderChats();
 }
 
 function renderChats() {
-  if (activeChatIdx >= 0) {
-    const chat = sampleChats[activeChatIdx];
-    const bubbles = chat.messages.map(function(m) {
-      const isMe = m.from === 'me';
-      const align = isMe ? 'margin-left:auto;background:rgba(255,30,138,0.22);border:1px solid #ff1e8a;' : 'margin-right:auto;background:#141622;border:1px solid rgba(77,208,225,0.35);';
-      return '<div style="max-width:78%;padding:10px 14px;border-radius:16px;margin-bottom:10px;font-size:14px;' + align + '">' + m.text + '</div>';
-    }).join('');
-
-    container.innerHTML = [
-      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">',
-      '<button onclick="activeChatIdx=-1;renderChats()" style="background:none;border:1px solid #4dd0e1;color:#4dd0e1;border-radius:999px;padding:4px 12px;cursor:pointer;">← Back</button>',
-      '<h2 style="font-size:19px;">' + chat.name + '</h2>',
-      '<span style="margin-left:auto;color:#ff1e8a;font-size:11px;font-weight:700;">' + chat.timer + '</span>',
-      '</div>',
-      '<div class="card" style="min-height:300px;display:flex;flex-direction:column;">' + bubbles + '</div>',
-      '<div style="display:flex;gap:8px;">',
-      '<input id="chat-reply-input" class="neon-input" style="margin-top:0;" placeholder="Message ' + chat.name + '..." />',
-      '<button onclick="sendChatReply(' + activeChatIdx + ')" style="background:#ff1e8a;border:none;color:#050508;font-weight:900;padding:0 18px;border-radius:14px;cursor:pointer;">SEND</button>',
-      '</div>'
-    ].join('');
-    return;
-  }
-
-  let html = '<h2 style="margin-bottom:6px;font-size:20px;">Active Chats (2/3 Slots)</h2>';
-  html += '<p style="color:#9aa0b2;font-size:12px;margin-bottom:14px;">Tap a chat to message. Auto-expires in 48h.</p>';
-  sampleChats.forEach(function(chat, idx) {
-    const lastMsg = chat.messages[chat.messages.length - 1].text;
-    html += [
-      '<div class="card" style="padding:16px;cursor:pointer;" onclick="activeChatIdx=' + idx + ';renderChats()">',
-      '<div style="display:flex;justify-content:space-between;">',
-      '<strong>' + chat.name + '</strong>',
-      '<span style="color:#4dd0e1;font-size:11px;font-weight:700;">' + chat.timer + '</span>',
-      '</div>',
-      '<p style="color:#9aa0b2;font-size:13px;margin-top:6px;">' + lastMsg + '</p>',
-      '</div>'
-    ].join('');
-  });
+  let html = '<h2 style="margin-bottom:6px;font-size:20px;">Active Chats (0/3 Slots)</h2>';
+  html += '<p style="color:#9aa0b2;font-size:12px;margin-bottom:14px;">Chats auto-expire after 48h to keep vibes moving.</p>';
+  html += new Array(
+    '<div class="card" style="text-align:center;padding:28px 18px;">',
+    '<h3 style="font-size:17px;margin-bottom:6px;">No Active Chats Yet</h3>',
+    '<p style="color:#9aa0b2;font-size:13px;">When someone accepts your vibe or plan request, your live chat appears here.</p>',
+    '</div>'
+  ).join('');
   container.innerHTML = html;
 }
 
@@ -290,11 +225,6 @@ async function handleAuth(mode) {
   currentUser = res.data.user;
   const authPill = document.getElementById('auth-pill');
   if (authPill) authPill.textContent = '● LIVE SYNC';
-  if (mode === 'signup' && currentUser) {
-    await sbClient.from('down4_profiles').upsert([{
-      id: currentUser.id, display_name: myVibeProfile.name, age: 25, anthem: myVibeProfile.anthem
-    }]);
-  }
   renderProfile();
 }
 
@@ -304,45 +234,57 @@ function openAuthModal() {
   renderProfile();
 }
 
-function saveMyAnthem() {
+async function saveMyAnthem() {
+  const nameInput = document.getElementById('my-display-name').value.trim();
   const titleInput = document.getElementById('my-song-title').value.trim();
   const urlInput = document.getElementById('my-song-url').value.trim();
-  if (titleInput) myVibeProfile.anthem = titleInput;
-  if (urlInput) myVibeProfile.youtubeUrl = urlInput;
+  myVibeProfile.name = nameInput;
+  myVibeProfile.anthem = titleInput;
+  myVibeProfile.youtubeUrl = urlInput;
+
+  if (sbClient && currentUser) {
+    await sbClient.from('down4_profiles').upsert(new Array({
+      id: currentUser.id,
+      display_name: nameInput || 'Member',
+      age: 25,
+      anthem: titleInput
+    }));
+  }
   renderProfile();
 }
 
 function renderProfile() {
   const ytId = extractYouTubeId(myVibeProfile.youtubeUrl);
   const previewPlayer = ytId
-    ? '<div style="margin-top:14px;border-radius:14px;overflow:hidden;border:1px solid #4dd0e1;"><iframe width="100%" height="90" src="https://youtube.com' + ytId + '" frameborder="0" allow="encrypted-media"></iframe></div>'
+    ? '<div style="margin-top:14px;border-radius:14px;overflow:hidden;border:1px solid #4dd0e1;"><iframe width="100%" height="90" src="' + ytBase() + ytId + '" frameborder="0" allow="encrypted-media"></iframe></div>'
     : '';
 
   const authBox = currentUser
     ? '<p style="color:#4dd0e1;font-size:12px;margin-top:10px;">Connected as ' + currentUser.email + '</p>'
-    : [
+    : new Array(
         '<div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.1);">',
-        '<p style="font-size:12px;color:#9aa0b2;">Sign in to save plans & profile to Supabase</p>',
+        '<p style="font-size:12px;color:#9aa0b2;">Sign in to save your profile & plans to Supabase</p>',
         '<input id="auth-email" class="neon-input" type="email" placeholder="Email address" />',
         '<input id="auth-pass" class="neon-input" type="password" placeholder="Password" />',
         '<div style="display:flex;gap:8px;margin-top:12px;">',
         '<button class="btn-glow" style="margin-top:0;" onclick="handleAuth(\'signin\')">SIGN IN</button>',
         '<button class="btn-glow" style="margin-top:0;background:transparent;border:1.5px solid #4dd0e1;color:#4dd0e1;box-shadow:none;" onclick="handleAuth(\'signup\')">SIGN UP</button>',
         '</div></div>'
-      ].join('');
+      ).join('');
 
-  container.innerHTML = [
+  container.innerHTML = new Array(
     '<div class="card" style="text-align:center;">',
     '<img src="down4-logo.png" alt="Down4" style="width:88px;height:88px;border-radius:20px;margin-bottom:10px;border:2px solid #ff1e8a;box-shadow:0 0 20px rgba(255,30,138,0.4);" />',
     '<h2 style="font-size:20px;">My Vibe & Anthem</h2>',
     '<p style="color:#4dd0e1;font-size:11px;letter-spacing:1.8px;margin:4px 0 12px;">SKIP THE SWIPE</p>',
+    '<input id="my-display-name" class="neon-input" value="' + myVibeProfile.name + '" placeholder="Your Display Name" />',
     '<input id="my-song-title" class="neon-input" value="' + myVibeProfile.anthem + '" placeholder="Song Title — Artist" />',
     '<input id="my-song-url" class="neon-input" value="' + myVibeProfile.youtubeUrl + '" placeholder="Paste YouTube link here..." />',
-    '<button class="btn-glow" onclick="saveMyAnthem()">UPDATE PROFILE ANTHEM</button>',
+    '<button class="btn-glow" onclick="saveMyAnthem()">SAVE PROFILE & ANTHEM</button>',
     previewPlayer,
     authBox,
     '</div>'
-  ].join('');
+  ).join('');
 }
 
 navButtons.forEach(function(btn) {
@@ -361,3 +303,4 @@ navButtons.forEach(function(btn) {
 
 renderDrop();
 initSupabase();
+
