@@ -3,8 +3,8 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 
 let sbClient = null;
 let currentUser = null;
-let liveDrops = new Array();
-let livePlans = new Array();
+let liveDrops = [];
+let livePlans = [];
 let isPreviewingMyPage = false;
 
 const myVibeProfile = {
@@ -15,11 +15,22 @@ const myVibeProfile = {
   anthem: '',
   youtubeUrl: '',
   avatarUrl: '',
-  galleryUrls: new Array()
+  galleryUrls: []
 };
 
 const container = document.getElementById('screen-container');
 const navButtons = document.querySelectorAll('.nav-btn');
+const bottomNav = document.querySelector('.bottom-nav');
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
 
 function getYoutubeEmbedBase() {
   const domain = 'www.youtube-nocookie' + '.com';
@@ -37,23 +48,45 @@ function extractYouTubeId(url) {
   return '';
 }
 
+function setAuthStateUI(isLoggedIn) {
+  const pill = document.getElementById('auth-pill');
+  if (pill) {
+    pill.textContent = isLoggedIn ? 'SIGN OUT' : 'LOGIN';
+  }
+  if (bottomNav) {
+    bottomNav.style.display = isLoggedIn ? 'flex' : 'none';
+  }
+  if (!isLoggedIn) {
+    navButtons.forEach(function(b) { b.classList.remove('active'); });
+  }
+}
 function renderAuthScreen() {
-  document.getElementById('auth-pill').textContent = 'LOGIN';
-  container.innerHTML = new Array(
+  currentUser = null;
+  setAuthStateUI(false);
+
+  container.innerHTML = [
     '<div class="card" style="text-align:center;margin-top:16px;">',
     '<img src="down4-logo.png" alt="Down4" style="width:96px;height:96px;border-radius:22px;margin-bottom:12px;border:2px solid #ff1e8a;box-shadow:0 0 22px rgba(255,30,138,0.45);" />',
     '<h2 style="font-size:22px;margin-bottom:4px;">Welcome to Down4</h2>',
     '<p style="color:#4dd0e1;font-size:11px;letter-spacing:2px;margin-bottom:16px;">SKIP THE SWIPE</p>',
-    '<input id="auth-email" class="neon-input" type="email" placeholder="Email address" />',
-    '<input id="auth-pass" class="neon-input" type="password" placeholder="Password (6+ chars)" />',
+    '<input id="auth-email" class="neon-input" type="email" placeholder="Email address" autocomplete="email" />',
+    '<input id="auth-pass" class="neon-input" type="password" placeholder="Password (6+ chars)" autocomplete="current-password" />',
     '<button type="button" id="btn-signin" class="btn-glow">SIGN IN</button>',
     '<button type="button" id="btn-signup" class="btn-glow" style="background:transparent;border:1.5px solid #4dd0e1;color:#4dd0e1;box-shadow:none;">CREATE ACCOUNT</button>',
     '</div>'
-  ).join('');
+  ].join('');
 
-  document.getElementById('btn-signin').onclick = function() { handleAuth('signin'); };
-  document.getElementById('btn-signup').onclick = function() { handleAuth('signup'); };
+  const emailInput = document.getElementById('auth-email');
+  const passInput = document.getElementById('auth-pass');
+  const signInBtn = document.getElementById('btn-signin');
+  const signUpBtn = document.getElementById('btn-signup');
+
+  signInBtn.onclick = function() { handleAuth('signin'); };
+  signUpBtn.onclick = function() { handleAuth('signup'); };
+  passInput.onkeydown = function(e) { if (e.key === 'Enter') handleAuth('signin'); };
+  emailInput.onkeydown = function(e) { if (e.key === 'Enter') passInput.focus(); };
 }
+
 async function handleAuth(mode) {
   if (!sbClient) {
     alert('Supabase is still connecting. Wait one second and try again.');
@@ -65,23 +98,53 @@ async function handleAuth(mode) {
     alert('Enter both an email and password.');
     return;
   }
-  const res = mode === 'signup'
-    ? await sbClient.auth.signUp({ email: email, password: password })
-    : await sbClient.auth.signInWithPassword({ email: email, password: password });
+  if (password.length < 6) {
+    alert('Password must be at least 6 characters.');
+    return;
+  }
+  const signInBtn = document.getElementById('btn-signin');
+  const signUpBtn = document.getElementById('btn-signup');
+  signInBtn.disabled = true;
+  signUpBtn.disabled = true;
 
-  if (res.error) { alert(res.error.message); return; }
-  if (!res.data.user) { alert('Turn OFF Confirm email in Supabase Authentication -> Providers -> Email first.'); return; }
+  try {
+    const res = mode === 'signup'
+      ? await sbClient.auth.signUp({ email: email, password: password })
+      : await sbClient.auth.signInWithPassword({ email: email, password: password });
 
-  currentUser = res.data.user;
-  document.getElementById('auth-pill').textContent = 'SIGN OUT';
-  await loadSupabaseData();
-  navButtons.forEach(function(b) { b.classList.remove('active'); });
-  document.querySelector('[data-tab="profile"]').classList.add('active');
-  renderProfile();
+    if (res.error) { alert(res.error.message); return; }
+    if (!res.data || !res.data.session) {
+      alert('Turn OFF "Confirm email" in Supabase Authentication -> Providers -> Email so you can log in immediately.');
+      return;
+    }
+    currentUser = res.data.user;
+    setAuthStateUI(true);
+    await loadSupabaseData();
+    navButtons.forEach(function(b) { b.classList.remove('active'); });
+    const profileTab = document.querySelector('[data-tab="profile"]');
+    if (profileTab) profileTab.classList.add('active');
+    renderProfile();
+  } catch (err) {
+    alert('Connection error: ' + (err && err.message ? err.message : 'Check your Supabase URL and Key.'));
+  } finally {
+    if (document.getElementById('btn-signin')) {
+      signInBtn.disabled = false;
+      signUpBtn.disabled = false;
+    }
+  }
 }
-
 async function loadSupabaseData() {
   if (!sbClient || !currentUser) return;
+
+  myVibeProfile.name = '';
+  myVibeProfile.age = '';
+  myVibeProfile.city = '';
+  myVibeProfile.bio = '';
+  myVibeProfile.anthem = '';
+  myVibeProfile.youtubeUrl = '';
+  myVibeProfile.avatarUrl = '';
+  myVibeProfile.galleryUrls = [];
+
   const myRes = await sbClient.from('down4_profiles').select('*').eq('id', currentUser.id).maybeSingle();
   if (myRes.data) {
     myVibeProfile.name = myRes.data.display_name || '';
@@ -91,43 +154,48 @@ async function loadSupabaseData() {
     myVibeProfile.anthem = myRes.data.anthem || '';
     myVibeProfile.youtubeUrl = myRes.data.youtube_url || '';
     myVibeProfile.avatarUrl = myRes.data.avatar_url || '';
-    myVibeProfile.galleryUrls = myRes.data.gallery_urls || new Array();
+    myVibeProfile.galleryUrls = Array.isArray(myRes.data.gallery_urls) ? myRes.data.gallery_urls : [];
   }
+
   const profRes = await sbClient.from('down4_profiles').select('*').limit(15);
   if (profRes.data) {
     liveDrops = profRes.data.filter(function(p) { return p.id !== currentUser.id; });
   }
+
   const planRes = await sbClient.from('down4_plans').select('*').order('created_at', { ascending: false });
   if (planRes.data) livePlans = planRes.data;
 }
+
 function buildPublicProfileCard(p, isPreview) {
-  const bg = p.avatar_url ? 'background-image:url(\'' + p.avatar_url + '\');' : '';
-  const title = (p.display_name || 'Member') + (p.age ? ', ' + p.age : '');
-  const sub = (p.city ? p.city + ' • ' : '') + (p.bio || 'No bio added yet.');
+  const bg = p.avatar_url ? 'background-image:url(\'' + escapeHtml(p.avatar_url) + '\');' : '';
+  const title = escapeHtml(p.display_name || 'Member') + (p.age ? ', ' + escapeHtml(p.age) : '');
+  const sub = (p.city ? escapeHtml(p.city) + ' • ' : '') + escapeHtml(p.bio || 'No bio added yet.');
   const ytId = extractYouTubeId(p.youtube_url || '');
   const player = ytId
     ? '<div style="margin:10px 0;border-radius:14px;overflow:hidden;border:1px solid #4dd0e1;"><iframe width="100%" height="84" src="' + getYoutubeEmbedBase() + ytId + '" frameborder="0" allow="encrypted-media"></iframe></div>'
     : '';
   const gallery = (p.gallery_urls && p.gallery_urls.length > 0)
-    ? '<div style="display:flex;gap:8px;overflow-x:auto;margin-top:10px;">' + p.gallery_urls.map(function(u) { return '<img src="' + u + '" style="width:68px;height:68px;object-fit:cover;border-radius:12px;border:1px solid rgba(255,255,255,0.2);" />'; }).join('') + '</div>'
+    ? '<div style="display:flex;gap:8px;overflow-x:auto;margin-top:10px;">' +
+      p.gallery_urls.map(function(u) {
+        return '<img src="' + escapeHtml(u) + '" style="width:68px;height:68px;object-fit:cover;border-radius:12px;border:1px solid rgba(255,255,255,0.2);" />';
+      }).join('') + '</div>'
     : '';
   const actionBtn = isPreview
     ? '<button type="button" id="btn-back-edit" class="btn-glow">← BACK TO EDIT PAGE</button>'
     : '<button type="button" class="btn-glow" onclick="this.textContent=\'♥ VIBE SENT\'">I\'M DOWN 4 THIS</button>';
 
-  return new Array(
+  return [
     '<div class="drop-card" style="' + bg + '">',
     '<div class="drop-overlay">',
     '<h3 style="font-size:25px;font-weight:800;">' + title + '</h3>',
     '<p style="color:#d4d8e2;font-size:13px;margin:6px 0 10px;">' + sub + '</p>',
-    '<div class="anthem-bar"><div class="anthem-fill"></div><span class="anthem-text">♪ ' + (p.anthem || 'No Anthem Set') + '</span></div>',
+    '<div class="anthem-bar"><div class="anthem-fill"></div><span class="anthem-text">♪ ' + escapeHtml(p.anthem || 'No Anthem Set') + '</span></div>',
     player,
     gallery,
     actionBtn,
     '</div></div>'
-  ).join('');
+  ].join('');
 }
-
 function renderDrop() {
   if (!currentUser) { renderAuthScreen(); return; }
   let html = '<h2 style="text-align:center;margin-bottom:16px;font-size:21px;">Today\'s Curated Drop</h2>';
@@ -146,22 +214,27 @@ function renderPlans() {
     html += '<div class="card" style="text-align:center;padding:28px 18px;"><h3>No Active Plans Yet</h3><p style="color:#9aa0b2;font-size:13px;margin-top:6px;">Tap + POST PLAN to post what you are down for.</p></div>';
   } else {
     livePlans.forEach(function(p) {
-      html += '<div class="card"><span style="color:#4dd0e1;font-size:11px;font-weight:800;">' + p.category + '</span><h3 style="margin:6px 0;">' + p.title + '</h3><p style="color:#9aa0b2;font-size:13px;">' + p.plan_time + '</p></div>';
+      html += '<div class="card"><span style="color:#4dd0e1;font-size:11px;font-weight:800;">' + escapeHtml(p.category) + '</span><h3 style="margin:6px 0;">' + escapeHtml(p.title) + '</h3><p style="color:#9aa0b2;font-size:13px;">' + escapeHtml(p.plan_time) + '</p></div>';
     });
   }
   container.innerHTML = html;
+
   document.getElementById('btn-open-plan').onclick = async function() {
     const title = prompt('What are you down 4? (e.g., Iced coffee & vinyl hunting)');
-    if (!title || !sbClient) return;
+    if (!title || !title.trim() || !sbClient) return;
     const exp = new Date(Date.now() + 86400000).toISOString();
-    const res = await sbClient.from('down4_plans').insert(new Array({ user_id: currentUser.id, category: 'HANGOUT', title: title, plan_time: 'Tonight', expires_at: exp })).select();
-    if (res.data && res.data.length > 0) livePlans.unshift(res.data.at(0));
+    const res = await sbClient.from('down4_plans').insert([{
+      user_id: currentUser.id, category: 'HANGOUT', title: title.trim(), plan_time: 'Tonight', expires_at: exp
+    }]).select();
+    if (res.error) { alert('Could not post plan: ' + res.error.message); return; }
+    if (res.data && res.data.length > 0) livePlans.unshift(res.data);
     renderPlans();
   };
 }
+
 async function uploadProfilePhoto(file) {
   if (!file || !sbClient || !currentUser) return;
-  const ext = file.name.split('.').at(-1) || 'jpg';
+  const ext = file.name.split('.').pop() || 'jpg';
   const path = currentUser.id + '/' + Date.now() + '.' + ext;
   const upRes = await sbClient.storage.from('down4-photos').upload(path, file);
   if (upRes.error) { alert('Upload failed: ' + upRes.error.message); return; }
@@ -177,26 +250,24 @@ async function saveFullProfile(silent) {
   const nameEl = document.getElementById('my-display-name');
   if (nameEl) {
     myVibeProfile.name = nameEl.value.trim();
-    myVibeProfile.age = parseInt(document.getElementById('my-age').value, 10) || 25;
+    myVibeProfile.age = parseInt(document.getElementById('my-age').value, 10) || '';
     myVibeProfile.city = document.getElementById('my-city').value.trim();
     myVibeProfile.bio = document.getElementById('my-bio').value.trim();
     myVibeProfile.anthem = document.getElementById('my-song-title').value.trim();
     myVibeProfile.youtubeUrl = document.getElementById('my-song-url').value.trim();
   }
-  const res = await sbClient.from('down4_profiles').upsert(new Array({
+  const res = await sbClient.from('down4_profiles').upsert([{
     id: currentUser.id, display_name: myVibeProfile.name || 'Member', age: myVibeProfile.age || 25,
     city: myVibeProfile.city, bio: myVibeProfile.bio, anthem: myVibeProfile.anthem,
     youtube_url: myVibeProfile.youtubeUrl, avatar_url: myVibeProfile.avatarUrl, gallery_urls: myVibeProfile.galleryUrls
-  }));
-  if (res.error) { alert(res.error.message); return; }
+  }]);
+  if (res.error) { alert('Save error: ' + res.error.message); return; }
   if (!silent) alert('Profile saved live!');
   renderProfile();
 }
-
 async function deleteAccountPermanently() {
   if (!sbClient || !currentUser) return;
-  const ok = confirm('Permanently delete your Down4 account, photos, and profile? This cannot be undone.');
-  if (!ok) return;
+  if (!confirm('Permanently delete your Down4 account, photos, and profile? This cannot be undone.')) return;
   const res = await sbClient.rpc('delete_own_account');
   if (res.error) { alert('Error: ' + res.error.message); return; }
   await sbClient.auth.signOut();
@@ -227,37 +298,37 @@ function renderProfile() {
   const ytId = extractYouTubeId(myVibeProfile.youtubeUrl);
   const player = ytId ? '<div style="margin-top:12px;border-radius:14px;overflow:hidden;border:1px solid #4dd0e1;"><iframe width="100%" height="84" src="' + getYoutubeEmbedBase() + ytId + '" frameborder="0" allow="encrypted-media"></iframe></div>' : '';
   const thumbs = myVibeProfile.galleryUrls.map(function(u) {
-    return '<img src="' + u + '" style="width:74px;height:74px;object-fit:cover;border-radius:12px;border:1px solid #4dd0e1;" />';
+    return '<img src="' + escapeHtml(u) + '" style="width:74px;height:74px;object-fit:cover;border-radius:12px;border:1px solid #4dd0e1;" />';
   }).join('');
 
-  container.innerHTML = new Array(
+  container.innerHTML = [
     '<div class="card" style="text-align:center;">',
     '<div style="display:flex;justify-content:flex-end;"><button type="button" id="btn-view-public" style="background:rgba(77,208,225,0.15);border:1px solid #4dd0e1;color:#4dd0e1;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:800;cursor:pointer;">👁 VIEW MY PAGE</button></div>',
-    '<img src="' + mainPic + '" alt="Profile" style="width:96px;height:96px;object-fit:cover;border-radius:24px;margin-bottom:10px;border:2px solid #ff1e8a;box-shadow:0 0 18px rgba(255,30,138,0.4);" />',
+    '<img src="' + escapeHtml(mainPic) + '" alt="Profile" style="width:96px;height:96px;object-fit:cover;border-radius:24px;margin-bottom:10px;border:2px solid #ff1e8a;box-shadow:0 0 18px rgba(255,30,138,0.4);" />',
     '<h2>Build My Page</h2>',
-    '<p style="color:#4dd0e1;font-size:12px;margin:4px 0 12px;">' + currentUser.email + '</p>',
+    '<p style="color:#4dd0e1;font-size:12px;margin:4px 0 12px;">' + escapeHtml(currentUser.email) + '</p>',
     '<label style="display:inline-block;background:rgba(77,208,225,0.15);border:1px solid #4dd0e1;color:#4dd0e1;padding:8px 16px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;margin-bottom:10px;">+ UPLOAD PHOTO<input id="photo-file-input" type="file" accept="image/*" style="display:none;" /></label>',
     '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">' + thumbs + '</div>',
-    '<input id="my-display-name" class="neon-input" value="' + myVibeProfile.name + '" placeholder="Display Name" />',
-    '<div style="display:flex;gap:8px;"><input id="my-age" class="neon-input" type="number" value="' + myVibeProfile.age + '" placeholder="Age" /><input id="my-city" class="neon-input" value="' + myVibeProfile.city + '" placeholder="City" /></div>',
-    '<textarea id="my-bio" class="neon-input" rows="3" placeholder="Write your bio & what you are down for...">' + myVibeProfile.bio + '</textarea>',
-    '<input id="my-song-title" class="neon-input" value="' + myVibeProfile.anthem + '" placeholder="Profile Anthem (Song — Artist)" />',
-    '<input id="my-song-url" class="neon-input" value="' + myVibeProfile.youtubeUrl + '" placeholder="Paste YouTube link..." />',
+    '<input id="my-display-name" class="neon-input" value="' + escapeHtml(myVibeProfile.name) + '" placeholder="Display Name" />',
+    '<div style="display:flex;gap:8px;"><input id="my-age" class="neon-input" type="number" value="' + escapeHtml(myVibeProfile.age) + '" placeholder="Age" /><input id="my-city" class="neon-input" value="' + escapeHtml(myVibeProfile.city) + '" placeholder="City" /></div>',
+    '<textarea id="my-bio" class="neon-input" rows="3" placeholder="Write your bio & what you are down for...">' + escapeHtml(myVibeProfile.bio) + '</textarea>',
+    '<input id="my-song-title" class="neon-input" value="' + escapeHtml(myVibeProfile.anthem) + '" placeholder="Profile Anthem (Song — Artist)" />',
+    '<input id="my-song-url" class="neon-input" value="' + escapeHtml(myVibeProfile.youtubeUrl) + '" placeholder="Paste YouTube link..." />',
     '<button type="button" id="btn-save-vibe" class="btn-glow">SAVE MY PAGE</button>',
     player,
     '<div style="margin-top:18px;display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);">',
     '<button type="button" id="btn-signout" style="background:none;border:none;color:#9aa0b2;font-size:12px;cursor:pointer;">Sign Out</button>',
     '<button type="button" id="btn-delete-acct" style="background:none;border:none;color:#ff4d6d;font-size:12px;font-weight:700;cursor:pointer;">Delete Account</button>',
     '</div></div>'
-  ).join('');
+  ].join('');
 
   document.getElementById('btn-view-public').onclick = function() { isPreviewingMyPage = true; renderProfile(); };
   document.getElementById('photo-file-input').onchange = function(e) {
-    if (e.target.files && e.target.files.length > 0) uploadProfilePhoto(e.target.files.item(0));
+    if (e.target.files && e.target.files.length > 0) uploadProfilePhoto(e.target.files);
   };
   document.getElementById('btn-save-vibe').onclick = function() { saveFullProfile(false); };
   document.getElementById('btn-signout').onclick = async function() {
-    await sbClient.auth.signOut();
+    if (sbClient) await sbClient.auth.signOut();
     currentUser = null;
     renderAuthScreen();
   };
@@ -266,6 +337,7 @@ function renderProfile() {
 
 navButtons.forEach(function(btn) {
   btn.onclick = function() {
+    if (!currentUser) { renderAuthScreen(); return; }
     isPreviewingMyPage = false;
     navButtons.forEach(function(b) { b.classList.remove('active'); });
     btn.classList.add('active');
@@ -278,13 +350,10 @@ navButtons.forEach(function(btn) {
 });
 
 document.getElementById('auth-pill').onclick = async function() {
-  if (!currentUser) {
-    renderAuthScreen();
-  } else {
-    if (sbClient) await sbClient.auth.signOut();
-    currentUser = null;
-    renderAuthScreen();
-  }
+  if (!currentUser) { renderAuthScreen(); return; }
+  if (sbClient) await sbClient.auth.signOut();
+  currentUser = null;
+  renderAuthScreen();
 };
 
 renderAuthScreen();
@@ -298,14 +367,20 @@ renderAuthScreen();
       sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         auth: { persistSession: true, autoRefreshToken: true }
       });
-      sbClient.auth.getSession().then(function(res) {
-        const u = res.data && res.data.session ? res.data.session.user : null;
+      sbClient.auth.getSession().then(async function(res) {
+        if (!res.data || !res.data.session) { renderAuthScreen(); return; }
+        const userRes = await sbClient.auth.getUser();
+        const u = userRes.data ? userRes.data.user : null;
         if (u) {
           currentUser = u;
-          document.getElementById('auth-pill').textContent = 'SIGN OUT';
-          loadSupabaseData().then(renderDrop);
+          setAuthStateUI(true);
+          await loadSupabaseData();
+          navButtons.forEach(function(b) { b.classList.remove('active'); });
+          const dropTab = document.querySelector('[data-tab="drop"]');
+          if (dropTab) dropTab.classList.add('active');
+          renderDrop();
         } else {
-          currentUser = null;
+          await sbClient.auth.signOut();
           renderAuthScreen();
         }
       });
