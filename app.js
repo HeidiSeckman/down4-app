@@ -11,16 +11,23 @@ let activeChatIdx = -1;
 
 function extractYouTubeId(url) {
   if (!url) return '';
-  const regex = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/;
-  const found = url.match(regex);
-  return found ? found[1] : '';
+  if (url.indexOf('youtu.be/') !== -1) {
+    return url.split('youtu.be/')[1].split('?')[0].substring(0, 11);
+  }
+  if (url.indexOf('v=') !== -1) {
+    return url.split('v=')[1].split('&')[0].substring(0, 11);
+  }
+  if (url.indexOf('/embed/') !== -1) {
+    return url.split('/embed/')[1].split('?')[0].substring(0, 11);
+  }
+  return '';
 }
 
 const sampleDrops = [
   {
     name: 'Maya, 26',
     vibe: '94% Vibe Match',
-    photo: 'https://unsplash.com',
+    photo: '',
     anthem: 'Midnight City — M83',
     youtubeUrl: 'https://youtube.com',
     tags: ['Late Night Drive', 'Coffee Run', 'Indie Music']
@@ -28,7 +35,7 @@ const sampleDrops = [
   {
     name: 'Liam, 28',
     vibe: '91% Vibe Match',
-    photo: 'https://unsplash.com',
+    photo: '',
     anthem: 'Do I Wanna Know? — Arctic Monkeys',
     youtubeUrl: 'https://youtube.com',
     tags: ['Trivia Night', 'Co-Op Gaming', 'Tacos']
@@ -125,8 +132,9 @@ function renderDrop() {
       ].join('');
     }
 
+    const bgStyle = person.photo ? 'background-image:url(\'' + person.photo + '\');' : '';
     html += [
-      '<div class="drop-card" style="background-image:url(\'' + person.photo + '\');">',
+      '<div class="drop-card" style="' + bgStyle + '">',
       '<div class="drop-overlay">',
       '<div style="display:flex;justify-content:space-between;align-items:center;">',
       '<h3 style="font-size:26px;font-weight:800;">' + person.name + '</h3>',
