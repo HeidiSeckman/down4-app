@@ -90,7 +90,8 @@ async function initSupabase() {
   const sessionRes = await sbClient.auth.getSession();
   if (sessionRes.data && sessionRes.data.session) {
     currentUser = sessionRes.data.session.user;
-    document.getElementById('auth-pill').textContent = '● LIVE SYNC';
+    const authPill = document.getElementById('auth-pill');
+    if (authPill) authPill.textContent = '● LIVE SYNC';
   }
   const res = await sbClient.from('down4_plans').select('*').order('created_at', { ascending: false });
   if (res.data && res.data.length > 0) {
@@ -287,7 +288,8 @@ async function handleAuth(mode) {
     return;
   }
   currentUser = res.data.user;
-  document.getElementById('auth-pill').textContent = '● LIVE SYNC';
+  const authPill = document.getElementById('auth-pill');
+  if (authPill) authPill.textContent = '● LIVE SYNC';
   if (mode === 'signup' && currentUser) {
     await sbClient.from('down4_profiles').upsert([{
       id: currentUser.id, display_name: myVibeProfile.name, age: 25, anthem: myVibeProfile.anthem
