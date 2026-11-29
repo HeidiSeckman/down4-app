@@ -11,6 +11,8 @@ const myVibeProfile = {
   name: '',
   age: '',
   city: '',
+  gender: '',
+  interestedIn: 'Everyone',
   bio: '',
   anthem: '',
   youtubeUrl: '',
@@ -30,6 +32,17 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+
+function isMutualVibeMatch(myGender, myPref, otherGender, otherPref) {
+  const g1 = (myGender || '').trim();
+  const p1 = (myPref || 'Everyone').trim();
+  const g2 = (otherGender || '').trim();
+  const p2 = (otherPref || 'Everyone').trim();
+
+  const iWantThem = (p1 === 'Everyone') || (p1 === 'Women' && g2 === 'Woman') || (p1 === 'Men' && g2 === 'Man');
+  const theyWantMe = (p2 === 'Everyone') || !g1 || (p2 === 'Women' && g1 === 'Woman') || (p2 === 'Men' && g1 === 'Man');
+  return iWantThem && theyWantMe;
 }
 
 function getYoutubeEmbedBase() {
@@ -124,6 +137,8 @@ async function loadSupabaseData() {
   myVibeProfile.name = '';
   myVibeProfile.age = '';
   myVibeProfile.city = '';
+  myVibeProfile.gender = '';
+  myVibeProfile.interestedIn = 'Everyone';
   myVibeProfile.bio = '';
   myVibeProfile.anthem = '';
   myVibeProfile.youtubeUrl = '';
@@ -135,6 +150,8 @@ async function loadSupabaseData() {
     myVibeProfile.name = myRes.data.display_name || '';
     myVibeProfile.age = myRes.data.age || '';
     myVibeProfile.city = myRes.data.city || '';
+    myVibeProfile.gender = myRes.data.gender || '';
+    myVibeProfile.interestedIn = myRes.data.interested_in || 'Everyone';
     myVibeProfile.bio = myRes.data.bio || '';
     myVibeProfile.anthem = myRes.data.anthem || '';
     myVibeProfile.youtubeUrl = myRes.data.youtube_url || '';
@@ -142,18 +159,27 @@ async function loadSupabaseData() {
     myVibeProfile.galleryUrls = Array.isArray(myRes.data.gallery_urls) ? myRes.data.gallery_urls : [];
   }
 
-  const profRes = await sbClient.from('down4_profiles').select('*').limit(15);
+  const profRes = await sbClient.from('down4_profiles').select('*').limit(30);
   if (profRes.data) {
-    liveDrops = profRes.data.filter(function(p) { return p.id !== currentUser.id; });
+    liveDrops = profRes.data.filter(function(p) {
+      if (p.id === currentUser.id) return false;
+      return isMutualVibeMatch(myVibeProfile.gender, myVibeProfile.interestedIn, p.gender, p.interested_in);
+    });
   }
 
   const planRes = await sbClient.from('down4_plans').select('*').order('created_at', { ascending: false });
-  if (planRes.data) livePlans = planRes.data;
+  if (planRes.data) {
+    livePlans = planRes.data.filter(function(pl) {
+      if (pl.user_id === currentUser.id) return true;
+      return isMutualVibeMatch(myVibeProfile.gender, myVibeProfile.interestedIn, pl.poster_gender, pl.poster_interested_in);
+    });
+  }
 }
 
 function buildPublicProfileCard(p, isPreview) {
   const bg = p.avatar_url ? 'background-image:url(\'' + escapeHtml(p.avatar_url) + '\');' : '';
-  const title = escapeHtml(p.display_name || 'Member') + (p.age ? ', ' + escapeHtml(p.age) : '');
+  const genderTag = p.gender ? ' • ' + escapeHtml(p.gender) : '';
+  const title = escapeHtml(p.display_name || 'Member') + (p.age ? ', ' + escapeHtml(p.age) : '') + genderTag;
   const sub = (p.city ? escapeHtml(p.city) + ' • ' : '') + escapeHtml(p.bio || 'No bio added yet.');
   const ytId = extractYouTubeId(p.youtube_url || '');
   const player = ytId
@@ -172,7 +198,7 @@ function buildPublicProfileCard(p, isPreview) {
   return [
     '<div class="drop-card" style="' + bg + '">',
     '<div class="drop-overlay">',
-    '<h3 style="font-size:25px;font-weight:800;">' + title + '</h3>',
+    '<h3 style="font-size:23px;font-weight:800;">' + title + '</h3>',
     '<p style="color:#d4d8e2;font-size:13px;margin:6px 0 10px;">' + sub + '</p>',
     '<div class="anthem-bar"><div class="anthem-fill"></div><span class="anthem-text">♪ ' + escapeHtml(p.anthem || 'No Anthem Set') + '</span></div>',
     player,
@@ -184,8 +210,10 @@ function buildPublicProfileCard(p, isPreview) {
 function renderDrop() {
   if (!currentUser) { renderAuthScreen(); return; }
   let html = '<h2 style="text-align:center;margin-bottom:16px;font-size:21px;">Today\'s Curated Drop</h2>';
-  if (liveDrops.length === 0) {
-    html += '<div class="card" style="text-align:center;padding:28px 18px;"><h3>No Live Drops Yet</h3><p style="color:#9aa0b2;font-size:13px;margin-top:6px;">Build your profile in My Vibe first! Other members will appear here.</p></div>';
+  if (!myVibeProfile.gender) {
+    html += '<div class="card" style="text-align:center;padding:24px 18px;border:1px solid #ff1e8a;"><h3>Set Your Vibe First</h3><p style="color:#9aa0b2;font-size:13px;margin-top:6px;">Pick your gender and who you are Down 4 in <b>My Vibe</b> so we only show mutual matches.</p></div>';
+  } else if (liveDrops.length === 0) {
+    html += '<div class="card" style="text-align:center;padding:28px 18px;"><h3>No Live Drops Yet</h3><p style="color:#9aa0b2;font-size:13px;margin-top:6px;">No matching members nearby yet. Check back soon!</p></div>';
   } else {
     liveDrops.forEach(function(p) { html += buildPublicProfileCard(p, false); });
   }
@@ -199,35 +227,35 @@ function renderPlans() {
     html += '<div class="card" style="text-align:center;padding:28px 18px;"><h3>No Active Plans Yet</h3><p style="color:#9aa0b2;font-size:13px;margin-top:6px;">Tap + POST PLAN to post what you are down for.</p></div>';
   } else {
     livePlans.forEach(function(p) {
-      html += '<div class="card"><span style="color:#4dd0e1;font-size:11px;font-weight:800;">' + escapeHtml(p.category) + '</span><h3 style="margin:6px 0;">' + escapeHtml(p.title) + '</h3><p style="color:#9aa0b2;font-size:13px;">' + escapeHtml(p.plan_time) + '</p></div>';
+      const tag = p.poster_gender ? ' • ' + escapeHtml(p.poster_gender) : '';
+      html += '<div class="card"><span style="color:#4dd0e1;font-size:11px;font-weight:800;">' + escapeHtml(p.category) + tag + '</span><h3 style="margin:6px 0;">' + escapeHtml(p.title) + '</h3><p style="color:#9aa0b2;font-size:13px;">' + escapeHtml(p.plan_time) + '</p></div>';
     });
   }
   container.innerHTML = html;
 
   document.getElementById('btn-open-plan').onclick = async function() {
+    if (!myVibeProfile.gender) { alert('Please select your gender in My Vibe before posting a plan.'); return; }
     const title = prompt('What are you down 4? (e.g., Iced coffee & vinyl hunting)');
     if (!title || !title.trim() || !sbClient) return;
     const exp = new Date(Date.now() + 86400000).toISOString();
     const res = await sbClient.from('down4_plans').insert([{
-      user_id: currentUser.id, category: 'HANGOUT', title: title.trim(), plan_time: 'Tonight', expires_at: exp
+      user_id: currentUser.id, category: 'HANGOUT', title: title.trim(), plan_time: 'Tonight',
+      expires_at: exp, poster_gender: myVibeProfile.gender, poster_interested_in: myVibeProfile.interestedIn
     }]).select();
     if (res.error) { alert('Could not post plan: ' + res.error.message); return; }
-    if (res.data && res.data.length > 0) livePlans.unshift(res.data.item ? res.data.item(0) : res.data[0]);
+    if (res.data && res.data.length > 0) livePlans.unshift(res.data.item ? res.data.item(0) : res.data);
     renderPlans();
   };
 }
-
 async function uploadProfilePhoto(file) {
   if (!file || !sbClient || !currentUser) return;
   const uploadBtn = document.getElementById('btn-upload-photo');
   if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.textContent = 'UPLOADING...'; }
-
   try {
     const ext = (file.name && file.name.indexOf('.') !== -1) ? file.name.split('.').pop().toLowerCase() : 'jpg';
     const path = currentUser.id + '/' + Date.now() + '.' + ext;
     const upRes = await sbClient.storage.from('down4-photos').upload(path, file, { cacheControl: '3600', upsert: true });
     if (upRes.error) { alert('Upload failed: ' + upRes.error.message); return; }
-
     const pub = sbClient.storage.from('down4-photos').getPublicUrl(path);
     const url = pub.data.publicUrl;
     myVibeProfile.avatarUrl = url;
@@ -242,23 +270,36 @@ async function uploadProfilePhoto(file) {
     }
   }
 }
+
 async function saveFullProfile(silent) {
   if (!sbClient || !currentUser) return;
   const nameEl = document.getElementById('my-display-name');
   if (nameEl) {
+    const parsedAge = parseInt(document.getElementById('my-age').value, 10);
+    if (!parsedAge || parsedAge < 18) {
+      alert('Down4 is strictly 18+ adults only. Please enter a valid age (18 or older).');
+      return;
+    }
+    if (!myVibeProfile.gender) {
+      alert('Please select your gender (Woman, Man, or Non-binary) before saving.');
+      return;
+    }
     myVibeProfile.name = nameEl.value.trim();
-    myVibeProfile.age = parseInt(document.getElementById('my-age').value, 10) || '';
+    myVibeProfile.age = parsedAge;
     myVibeProfile.city = document.getElementById('my-city').value.trim();
     myVibeProfile.bio = document.getElementById('my-bio').value.trim();
     myVibeProfile.anthem = document.getElementById('my-song-title').value.trim();
     myVibeProfile.youtubeUrl = document.getElementById('my-song-url').value.trim();
   }
+
   const res = await sbClient.from('down4_profiles').upsert([{
-    id: currentUser.id, display_name: myVibeProfile.name || 'Member', age: myVibeProfile.age || 25,
-    city: myVibeProfile.city, bio: myVibeProfile.bio, anthem: myVibeProfile.anthem,
-    youtube_url: myVibeProfile.youtubeUrl, avatar_url: myVibeProfile.avatarUrl, gallery_urls: myVibeProfile.galleryUrls
+    id: currentUser.id, display_name: myVibeProfile.name || 'Member', age: myVibeProfile.age || 18,
+    city: myVibeProfile.city, gender: myVibeProfile.gender, interested_in: myVibeProfile.interestedIn,
+    bio: myVibeProfile.bio, anthem: myVibeProfile.anthem, youtube_url: myVibeProfile.youtubeUrl,
+    avatar_url: myVibeProfile.avatarUrl, gallery_urls: myVibeProfile.galleryUrls
   }]);
   if (res.error) { alert('Save error: ' + res.error.message); return; }
+  await loadSupabaseData();
   if (!silent) alert('Profile saved live!');
   renderProfile();
 }
@@ -273,10 +314,20 @@ async function deleteAccountPermanently() {
   alert('Your account has been permanently deleted.');
   renderAuthScreen();
 }
-
 function renderChats() {
   if (!currentUser) { renderAuthScreen(); return; }
   container.innerHTML = '<h2 style="font-size:20px;margin-bottom:12px;">Active Chats (0/3 Slots)</h2><div class="card" style="text-align:center;padding:28px 18px;"><h3>No Active Chats Yet</h3><p style="color:#9aa0b2;font-size:13px;margin-top:6px;">Matches and plan requests appear here.</p></div>';
+}
+
+function buildPillRow(label, options, selectedVal, cssClass) {
+  const btns = options.map(function(opt) {
+    const active = selectedVal === opt;
+    const style = active
+      ? 'background:rgba(255,30,138,0.22);border:1.5px solid #ff1e8a;color:#fff;box-shadow:0 0 12px rgba(255,30,138,0.45);'
+      : 'background:rgba(77,208,225,0.08);border:1px solid rgba(77,208,225,0.45);color:#9aa0b2;';
+    return '<button type="button" class="' + cssClass + '" data-val="' + opt + '" style="' + style + 'padding:7px 14px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;">' + opt + '</button>';
+  }).join('');
+  return '<div style="margin-top:12px;text-align:left;"><p style="font-size:11px;font-weight:800;letter-spacing:1px;color:#4dd0e1;margin-bottom:6px;">' + label + '</p><div style="display:flex;gap:8px;flex-wrap:wrap;">' + btns + '</div></div>';
 }
 
 function renderProfile() {
@@ -284,8 +335,8 @@ function renderProfile() {
   if (isPreviewingMyPage) {
     const previewObj = {
       display_name: myVibeProfile.name, age: myVibeProfile.age, city: myVibeProfile.city,
-      bio: myVibeProfile.bio, anthem: myVibeProfile.anthem, youtube_url: myVibeProfile.youtubeUrl,
-      avatar_url: myVibeProfile.avatarUrl, gallery_urls: myVibeProfile.galleryUrls
+      gender: myVibeProfile.gender, bio: myVibeProfile.bio, anthem: myVibeProfile.anthem,
+      youtube_url: myVibeProfile.youtubeUrl, avatar_url: myVibeProfile.avatarUrl, gallery_urls: myVibeProfile.galleryUrls
     };
     container.innerHTML = '<p style="text-align:center;color:#4dd0e1;font-size:12px;margin-bottom:10px;">PUBLIC VIEW — HOW OTHERS SEE YOU</p>' + buildPublicProfileCard(previewObj, true);
     document.getElementById('btn-back-edit').onclick = function() { isPreviewingMyPage = false; renderProfile(); };
@@ -299,17 +350,23 @@ function renderProfile() {
     const borderStyle = u === myVibeProfile.avatarUrl ? '2px solid #ff1e8a' : '1px solid #4dd0e1';
     return '<img src="' + escapeHtml(u) + '" data-idx="' + idx + '" class="vibe-thumb" style="width:74px;height:74px;object-fit:cover;border-radius:12px;border:' + borderStyle + ';cursor:pointer;" />';
   }).join('');
+
+  const genderPills = buildPillRow('I AM', ['Woman', 'Man', 'Non-binary'], myVibeProfile.gender, 'gender-pill');
+  const prefPills = buildPillRow('DOWN 4', ['Women', 'Men', 'Everyone'], myVibeProfile.interestedIn, 'pref-pill');
+
   container.innerHTML = [
     '<div class="card" style="text-align:center;">',
-    '<div style="display:flex;justify-content:flex-end;"><button type="button" id="btn-view-public" style="background:rgba(77,208,225,0.15);border:1px solid #4dd0e1;color:#4dd0e1;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:800;cursor:pointer;">👁 VIEW MY PAGE</button></div>',
-    '<img id="profile-main-avatar" src="' + escapeHtml(mainPic) + '" alt="Profile" style="width:96px;height:96px;object-fit:cover;border-radius:24px;margin-bottom:10px;border:2px solid #ff1e8a;box-shadow:0 0 18px rgba(255,30,138,0.4);cursor:pointer;" />',
+    '<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:10px;font-weight:800;color:#ff1e8a;border:1px solid #ff1e8a;padding:3px 8px;border-radius:999px;">18+ ONLY</span><button type="button" id="btn-view-public" style="background:rgba(77,208,225,0.15);border:1px solid #4dd0e1;color:#4dd0e1;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:800;cursor:pointer;">👁 VIEW MY PAGE</button></div>',
+    '<img id="profile-main-avatar" src="' + escapeHtml(mainPic) + '" alt="Profile" style="width:96px;height:96px;object-fit:cover;border-radius:24px;margin:10px 0;border:2px solid #ff1e8a;box-shadow:0 0 18px rgba(255,30,138,0.4);cursor:pointer;" />',
     '<h2>Build My Page</h2>',
     '<p style="color:#4dd0e1;font-size:12px;margin:4px 0 12px;">' + escapeHtml(currentUser.email) + '</p>',
     '<button type="button" id="btn-upload-photo" style="display:inline-block;background:rgba(77,208,225,0.15);border:1px solid #4dd0e1;color:#4dd0e1;padding:8px 16px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;margin-bottom:10px;">+ UPLOAD PHOTO</button>',
     '<input id="photo-file-input" type="file" accept="image/*" style="position:absolute;left:-9999px;opacity:0;" />',
     '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">' + thumbs + '</div>',
     '<input id="my-display-name" class="neon-input" value="' + escapeHtml(myVibeProfile.name) + '" placeholder="Display Name" />',
-    '<div style="display:flex;gap:8px;"><input id="my-age" class="neon-input" type="number" value="' + escapeHtml(myVibeProfile.age) + '" placeholder="Age" /><input id="my-city" class="neon-input" value="' + escapeHtml(myVibeProfile.city) + '" placeholder="City" /></div>',
+    '<div style="display:flex;gap:8px;"><input id="my-age" class="neon-input" type="number" min="18" value="' + escapeHtml(myVibeProfile.age) + '" placeholder="Age (18+)" /><input id="my-city" class="neon-input" value="' + escapeHtml(myVibeProfile.city) + '" placeholder="City" /></div>',
+    genderPills,
+    prefPills,
     '<textarea id="my-bio" class="neon-input" rows="3" placeholder="Write your bio & what you are down for...">' + escapeHtml(myVibeProfile.bio) + '</textarea>',
     '<input id="my-song-title" class="neon-input" value="' + escapeHtml(myVibeProfile.anthem) + '" placeholder="Profile Anthem (Song — Artist)" />',
     '<input id="my-song-url" class="neon-input" value="' + escapeHtml(myVibeProfile.youtubeUrl) + '" placeholder="Paste YouTube link..." />',
@@ -320,12 +377,16 @@ function renderProfile() {
     '<button type="button" id="btn-delete-acct" style="background:none;border:none;color:#ff4d6d;font-size:12px;font-weight:700;cursor:pointer;">Delete Account</button>',
     '</div></div>'
   ].join('');
+  document.querySelectorAll('.gender-pill').forEach(function(b) {
+    b.onclick = function() { myVibeProfile.gender = b.getAttribute('data-val'); renderProfile(); };
+  });
+  document.querySelectorAll('.pref-pill').forEach(function(b) {
+    b.onclick = function() { myVibeProfile.interestedIn = b.getAttribute('data-val'); renderProfile(); };
+  });
 
   const fileInput = document.getElementById('photo-file-input');
-  const triggerUpload = function() { fileInput.click(); };
-  document.getElementById('btn-upload-photo').onclick = triggerUpload;
-  document.getElementById('profile-main-avatar').onclick = triggerUpload;
-
+  document.getElementById('btn-upload-photo').onclick = function() { fileInput.click(); };
+  document.getElementById('profile-main-avatar').onclick = function() { fileInput.click(); };
   fileInput.onchange = function(e) {
     const file = e.target.files ? e.target.files.item(0) : null;
     if (file) uploadProfilePhoto(file);
