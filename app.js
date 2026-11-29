@@ -234,14 +234,16 @@ function renderPlans() {
 
 async function uploadProfilePhoto(file) {
   if (!file || !sbClient || !currentUser) return;
-  const ext = file.name.split('.').pop() || 'jpg';
+  const ext = (file.name && file.name.split('.').pop()) || 'jpg';
   const path = currentUser.id + '/' + Date.now() + '.' + ext;
   const upRes = await sbClient.storage.from('down4-photos').upload(path, file);
   if (upRes.error) { alert('Upload failed: ' + upRes.error.message); return; }
   const pub = sbClient.storage.from('down4-photos').getPublicUrl(path);
   const url = pub.data.publicUrl;
-  if (!myVibeProfile.avatarUrl) myVibeProfile.avatarUrl = url;
-  myVibeProfile.galleryUrls.push(url);
+  myVibeProfile.avatarUrl = url;
+  if (myVibeProfile.galleryUrls.indexOf(url) === -1) {
+    myVibeProfile.galleryUrls.push(url);
+  }
   await saveFullProfile(true);
 }
 
