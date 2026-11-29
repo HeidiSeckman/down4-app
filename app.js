@@ -28,7 +28,7 @@ const sampleDrops = [
 
 const myVibeProfile = {
   name: 'Heidi',
-  anthem: 'My Custom Anthem',
+  anthem: 'Midnight City — M83',
   youtubeUrl: 'https://youtube.com'
 };
 
@@ -116,13 +116,7 @@ function submitNewPlan() {
   const title = document.getElementById('plan-title').value.trim();
   const time = document.getElementById('plan-time').value.trim() || 'Tonight • 8:00 PM';
   if (!title) return;
-  samplePlans.unshift({
-    category: cat,
-    title: title,
-    host: 'You',
-    time: time,
-    expires: 'Expires in 24h'
-  });
+  samplePlans.unshift({ category: cat, title: title, host: 'You', time: time, expires: 'Expires in 24h' });
   closePlanDrawer();
   renderPlans();
 }
@@ -204,7 +198,7 @@ function renderProfile() {
 
   container.innerHTML = [
     '<div class="card" style="text-align:center;">',
-    '<img src="assets/down4-logo.png" alt="Down4" style="width:88px;height:88px;border-radius:20px;margin-bottom:10px;border:2px solid #ff1e8a;box-shadow:0 0 20px rgba(255,30,138,0.4);" />',
+    '<img src="down4-logo.png" alt="Down4" style="width:88px;height:88px;border-radius:20px;margin-bottom:10px;border:2px solid #ff1e8a;box-shadow:0 0 20px rgba(255,30,138,0.4);" />',
     '<h2 style="font-size:20px;">My Vibe & Anthem</h2>',
     '<p style="color:#4dd0e1;font-size:11px;letter-spacing:1.8px;margin:4px 0 12px;">SKIP THE SWIPE</p>',
     '<input id="my-song-title" class="neon-input" value="' + myVibeProfile.anthem + '" placeholder="Song Title — Artist" />',
