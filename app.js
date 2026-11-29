@@ -1,7 +1,7 @@
 const SUPABASE_URL = 'https://kidnwdpvwxziwqhdcwwb.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_0I0tUZqGK1OdXujCUye3HQ_XXHEzcNn';
 
-const sbClient = (SUPABASE_URL.startsWith('http') && window.supabase)
+const sbClient = (SUPABASE_URL.indexOf('http') === 0 && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
 
@@ -11,8 +11,9 @@ let activeChatIdx = -1;
 
 function extractYouTubeId(url) {
   if (!url) return '';
-  const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
-  return match ? match : '';
+  const regex = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/;
+  const found = url.match(regex);
+  return found ? found[1] : '';
 }
 
 const sampleDrops = [
@@ -74,12 +75,14 @@ const sampleChats = [
     ]
   }
 ];
+const container = document.getElementById('screen-container');
+const navButtons = document.querySelectorAll('.nav-btn');
 
 async function initSupabase() {
   if (!sbClient) return;
-  const { data } = await sbClient.auth.getSession();
-  if (data && data.session) {
-    currentUser = data.session.user;
+  const sessionRes = await sbClient.auth.getSession();
+  if (sessionRes.data && sessionRes.data.session) {
+    currentUser = sessionRes.data.session.user;
     document.getElementById('auth-pill').textContent = '● LIVE SYNC';
   }
   const res = await sbClient.from('down4_plans').select('*').order('created_at', { ascending: false });
@@ -94,12 +97,8 @@ async function initSupabase() {
       };
     });
     livePlans = dbPlans.concat(livePlans);
-    renderDrop();
   }
 }
-
-const container = document.getElementById('screen-container');
-const navButtons = document.querySelectorAll('.nav-btn');
 
 function toggleAnthem(idx) {
   playingIdx = playingIdx === idx ? -1 : idx;
@@ -145,7 +144,6 @@ function renderDrop() {
   });
   container.innerHTML = html;
 }
-
 function openPlanDrawer() {
   document.getElementById('plan-drawer-backdrop').classList.add('open');
 }
@@ -171,6 +169,7 @@ async function submitNewPlan() {
     }]);
   }
 }
+
 function renderPlans() {
   let html = [
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">',
@@ -213,7 +212,6 @@ function renderPlans() {
   ].join('');
   container.innerHTML = html;
 }
-
 function sendChatReply(idx) {
   const input = document.getElementById('chat-reply-input');
   const text = input.value.trim();
@@ -262,6 +260,7 @@ function renderChats() {
   });
   container.innerHTML = html;
 }
+
 async function handleAuth(mode) {
   if (!sbClient) {
     alert('Paste your Supabase URL and Anon Key into app.js first!');
@@ -283,10 +282,7 @@ async function handleAuth(mode) {
   document.getElementById('auth-pill').textContent = '● LIVE SYNC';
   if (mode === 'signup' && currentUser) {
     await sbClient.from('down4_profiles').upsert([{
-      id: currentUser.id,
-      display_name: myVibeProfile.name,
-      age: 25,
-      anthem: myVibeProfile.anthem
+      id: currentUser.id, display_name: myVibeProfile.name, age: 25, anthem: myVibeProfile.anthem
     }]);
   }
   renderProfile();
