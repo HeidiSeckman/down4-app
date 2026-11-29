@@ -2,16 +2,7 @@ const SUPABASE_URL = 'https://kidnwdpvwxziwqhdcwwb.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_0I0tUZqGK1OdXujCUye3HQ_XXHEzcNn';
 
 let sbClient = null;
-try {
-  if (SUPABASE_URL.indexOf('https://') === 0 && window.supabase) {
-    sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  }
-} catch (err) {
-  console.log('Supabase init skipped:', err);
-}
-
 let currentUser = null;
-let playingIdx = -1;
 let liveDrops = new Array();
 let livePlans = new Array();
 
@@ -24,8 +15,8 @@ const myVibeProfile = {
 const container = document.getElementById('screen-container');
 const navButtons = document.querySelectorAll('.nav-btn');
 
-function ytBase() {
-  return 'https://youtube.com';
+function getYoutubeEmbedBase() {
+  return 'https://' + '://youtube.com' + '/embed/';
 }
 
 function extractYouTubeId(url) {
@@ -38,6 +29,7 @@ function extractYouTubeId(url) {
   if (idx !== -1) return url.slice(idx + 7, idx + 18);
   return '';
 }
+
 function renderAuthScreen() {
   container.innerHTML = new Array(
     '<div class="card" style="text-align:center;margin-top:16px;">',
@@ -51,13 +43,13 @@ function renderAuthScreen() {
     '</div>'
   ).join('');
 
-  document.getElementById('btn-signin').addEventListener('click', function() { handleAuth('signin'); });
-  document.getElementById('btn-signup').addEventListener('click', function() { handleAuth('signup'); });
+  document.getElementById('btn-signin').onclick = function() { handleAuth('signin'); };
+  document.getElementById('btn-signup').onclick = function() { handleAuth('signup'); };
 }
 
 async function handleAuth(mode) {
   if (!sbClient) {
-    alert('Paste your real Supabase URL and Anon Key into lines 1 and 2 of app.js first!');
+    alert('Paste your real Supabase URL and Anon Key into lines 1 and 2 of app.js first.');
     return;
   }
   const email = document.getElementById('auth-email').value.trim();
@@ -109,14 +101,14 @@ function renderPlans() {
     });
   }
   container.innerHTML = html;
-  document.getElementById('btn-open-plan').addEventListener('click', async function() {
+  document.getElementById('btn-open-plan').onclick = async function() {
     const title = prompt('What are you down 4? (e.g., Iced coffee & vinyl hunting)');
     if (!title || !sbClient) return;
     const exp = new Date(Date.now() + 86400000).toISOString();
     const res = await sbClient.from('down4_plans').insert(new Array({ user_id: currentUser.id, category: 'HANGOUT', title: title, plan_time: 'Tonight', expires_at: exp })).select();
     if (res.data && res.data.length > 0) livePlans.unshift(res.data.at(0));
     renderPlans();
-  });
+  };
 }
 
 function renderChats() {
@@ -127,7 +119,7 @@ function renderChats() {
 function renderProfile() {
   if (!currentUser) { renderAuthScreen(); return; }
   const ytId = extractYouTubeId(myVibeProfile.youtubeUrl);
-  const player = ytId ? '<div style="margin-top:14px;border-radius:14px;overflow:hidden;border:1px solid #4dd0e1;"><iframe width="100%" height="90" src="' + ytBase() + ytId + '" frameborder="0" allow="encrypted-media"></iframe></div>' : '';
+  const player = ytId ? '<div style="margin-top:14px;border-radius:14px;overflow:hidden;border:1px solid #4dd0e1;"><iframe width="100%" height="90" src="' + getYoutubeEmbedBase() + ytId + '" frameborder="0" allow="encrypted-media"></iframe></div>' : '';
   container.innerHTML = new Array(
     '<div class="card" style="text-align:center;">',
     '<img src="down4-logo.png" alt="Down4" style="width:84px;height:84px;border-radius:20px;margin-bottom:10px;border:2px solid #ff1e8a;" />',
@@ -140,17 +132,17 @@ function renderProfile() {
     player,
     '</div>'
   ).join('');
-  document.getElementById('btn-save-vibe').addEventListener('click', async function() {
+  document.getElementById('btn-save-vibe').onclick = async function() {
     myVibeProfile.name = document.getElementById('my-display-name').value.trim();
     myVibeProfile.anthem = document.getElementById('my-song-title').value.trim();
     myVibeProfile.youtubeUrl = document.getElementById('my-song-url').value.trim();
     await sbClient.from('down4_profiles').upsert(new Array({ id: currentUser.id, display_name: myVibeProfile.name || 'Member', age: 25, anthem: myVibeProfile.anthem }));
     renderProfile();
-  });
+  };
 }
 
 navButtons.forEach(function(btn) {
-  btn.addEventListener('click', function() {
+  btn.onclick = function() {
     navButtons.forEach(function(b) { b.classList.remove('active'); });
     btn.classList.add('active');
     const tab = btn.getAttribute('data-tab');
@@ -158,18 +150,26 @@ navButtons.forEach(function(btn) {
     if (tab === 'plans') renderPlans();
     if (tab === 'chats') renderChats();
     if (tab === 'profile') renderProfile();
-  });
+  };
 });
 
-document.getElementById('auth-pill').addEventListener('click', renderAuthScreen);
+document.getElementById('auth-pill').onclick = renderAuthScreen;
 renderAuthScreen();
 
-if (sbClient) {
-  sbClient.auth.getSession().then(function(res) {
-    if (res.data && res.data.session) {
-      currentUser = res.data.session.user;
-      document.getElementById('auth-pill').textContent = '● LIVE SYNC';
-      loadSupabaseData().then(renderDrop);
+(function loadSupabaseSdk() {
+  const s = document.createElement('script');
+  s.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/@supabase/supabase-js@2';
+  s.onload = function() {
+    if (SUPABASE_URL.indexOf('https://') === 0 && window.supabase) {
+      sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      sbClient.auth.getSession().then(function(res) {
+        if (res.data && res.data.session) {
+          currentUser = res.data.session.user;
+          document.getElementById('auth-pill').textContent = '● LIVE SYNC';
+          loadSupabaseData().then(renderDrop);
+        }
+      });
     }
-  });
-}
+  };
+  document.body.appendChild(s);
+})();
