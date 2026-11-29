@@ -1,5 +1,5 @@
 const SUPABASE_URL = 'https://kidnwdpvwxziwqhdcwwb.supabase.co';
-const SUPABASE_ANON_KEY = 'Ysb_publishable_0I0tUZqGK1OdXujCUye3HQ_XXHEzcNn';
+const SUPABASE_ANON_KEY = 'sb_publishable_0I0tUZqGK1OdXujCUye3HQ_XXHEzcNn';
 
 let sbClient = null;
 let currentUser = null;
@@ -22,7 +22,7 @@ const container = document.getElementById('screen-container');
 const navButtons = document.querySelectorAll('.nav-btn');
 
 function getYoutubeEmbedBase() {
-  return 'https://' + '://youtube.com' + '/embed/';
+  return 'https://' + '://youtube-nocookie.com' + '/embed/';
 }
 
 function extractYouTubeId(url) {
@@ -85,7 +85,7 @@ async function handleAuth(mode) {
 }
 async function loadSupabaseData() {
   if (!sbClient || !currentUser) return;
-  const myRes = await sbClient.from('down4_profiles').select('*').eq('id', currentUser.id).single();
+  const myRes = await sbClient.from('down4_profiles').select('*').eq('id', currentUser.id).maybeSingle();
   if (myRes.data) {
     myVibeProfile.name = myRes.data.display_name || '';
     myVibeProfile.age = myRes.data.age || '';
