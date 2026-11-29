@@ -37,17 +37,13 @@ function extractYouTubeId(url) {
   return '';
 }
 
-function renderAuthScreen(pendingEmail) {
-  const notice = pendingEmail
-    ? '<div style="background:rgba(77,208,225,0.12);border:1px solid #4dd0e1;padding:12px;border-radius:14px;margin-bottom:14px;font-size:13px;color:#e4f8fb;">Check <strong>' + pendingEmail + '</strong> and click the confirmation link before signing in!</div>'
-    : '';
-
+function renderAuthScreen() {
+  document.getElementById('auth-pill').textContent = 'LOGIN';
   container.innerHTML = new Array(
     '<div class="card" style="text-align:center;margin-top:16px;">',
     '<img src="down4-logo.png" alt="Down4" style="width:96px;height:96px;border-radius:22px;margin-bottom:12px;border:2px solid #ff1e8a;box-shadow:0 0 22px rgba(255,30,138,0.45);" />',
     '<h2 style="font-size:22px;margin-bottom:4px;">Welcome to Down4</h2>',
     '<p style="color:#4dd0e1;font-size:11px;letter-spacing:2px;margin-bottom:16px;">SKIP THE SWIPE</p>',
-    notice,
     '<input id="auth-email" class="neon-input" type="email" placeholder="Email address" />',
     '<input id="auth-pass" class="neon-input" type="password" placeholder="Password (6+ chars)" />',
     '<button type="button" id="btn-signin" class="btn-glow">SIGN IN</button>',
@@ -58,7 +54,6 @@ function renderAuthScreen(pendingEmail) {
   document.getElementById('btn-signin').onclick = function() { handleAuth('signin'); };
   document.getElementById('btn-signup').onclick = function() { handleAuth('signup'); };
 }
-
 async function handleAuth(mode) {
   if (!sbClient) {
     alert('Supabase is still connecting. Wait one second and try again.');
@@ -70,22 +65,21 @@ async function handleAuth(mode) {
     alert('Enter both an email and password.');
     return;
   }
-  if (mode === 'signup') {
-    const res = await sbClient.auth.signUp({ email: email, password: password });
-    if (res.error) { alert(res.error.message); return; }
-    if (!res.data.session) { renderAuthScreen(email); return; }
-    currentUser = res.data.user;
-  } else {
-    const res = await sbClient.auth.signInWithPassword({ email: email, password: password });
-    if (res.error) { alert(res.error.message); return; }
-    currentUser = res.data.user;
-  }
+  const res = mode === 'signup'
+    ? await sbClient.auth.signUp({ email: email, password: password })
+    : await sbClient.auth.signInWithPassword({ email: email, password: password });
+
+  if (res.error) { alert(res.error.message); return; }
+  if (!res.data.user) { alert('Turn OFF Confirm email in Supabase Authentication -> Providers -> Email first.'); return; }
+
+  currentUser = res.data.user;
   document.getElementById('auth-pill').textContent = 'SIGN OUT';
   await loadSupabaseData();
   navButtons.forEach(function(b) { b.classList.remove('active'); });
   document.querySelector('[data-tab="profile"]').classList.add('active');
   renderProfile();
 }
+
 async function loadSupabaseData() {
   if (!sbClient || !currentUser) return;
   const myRes = await sbClient.from('down4_profiles').select('*').eq('id', currentUser.id).maybeSingle();
@@ -106,7 +100,6 @@ async function loadSupabaseData() {
   const planRes = await sbClient.from('down4_plans').select('*').order('created_at', { ascending: false });
   if (planRes.data) livePlans = planRes.data;
 }
-
 function buildPublicProfileCard(p, isPreview) {
   const bg = p.avatar_url ? 'background-image:url(\'' + p.avatar_url + '\');' : '';
   const title = (p.display_name || 'Member') + (p.age ? ', ' + p.age : '');
@@ -139,7 +132,7 @@ function renderDrop() {
   if (!currentUser) { renderAuthScreen(); return; }
   let html = '<h2 style="text-align:center;margin-bottom:16px;font-size:21px;">Today\'s Curated Drop</h2>';
   if (liveDrops.length === 0) {
-    html += '<div class="card" style="text-align:center;padding:28px 18px;"><h3>No Live Drops Yet</h3><p style="color:#9aa0b2;font-size:13px;margin-top:6px;">Build your profile in My Vibe first! Other confirmed members will appear here.</p></div>';
+    html += '<div class="card" style="text-align:center;padding:28px 18px;"><h3>No Live Drops Yet</h3><p style="color:#9aa0b2;font-size:13px;margin-top:6px;">Build your profile in My Vibe first! Other members will appear here.</p></div>';
   } else {
     liveDrops.forEach(function(p) { html += buildPublicProfileCard(p, false); });
   }
@@ -208,7 +201,6 @@ async function deleteAccountPermanently() {
   if (res.error) { alert('Error: ' + res.error.message); return; }
   await sbClient.auth.signOut();
   currentUser = null;
-  document.getElementById('auth-pill').textContent = 'LOGIN';
   alert('Your account has been permanently deleted.');
   renderAuthScreen();
 }
@@ -267,7 +259,6 @@ function renderProfile() {
   document.getElementById('btn-signout').onclick = async function() {
     await sbClient.auth.signOut();
     currentUser = null;
-    document.getElementById('auth-pill').textContent = 'LOGIN';
     renderAuthScreen();
   };
   document.getElementById('btn-delete-acct').onclick = deleteAccountPermanently;
@@ -292,7 +283,6 @@ document.getElementById('auth-pill').onclick = async function() {
   } else {
     if (sbClient) await sbClient.auth.signOut();
     currentUser = null;
-    document.getElementById('auth-pill').textContent = 'LOGIN';
     renderAuthScreen();
   }
 };
@@ -305,14 +295,17 @@ renderAuthScreen();
   s.src = window.location.protocol + '//' + cdn + '/npm/@supabase/supabase-js@2';
   s.onload = function() {
     if (SUPABASE_URL.indexOf('https://') === 0 && window.supabase) {
-      sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true }
+      });
       sbClient.auth.getSession().then(function(res) {
-        if (res.data && res.data.session) {
-          currentUser = res.data.session.user;
+        const u = res.data && res.data.session ? res.data.session.user : null;
+        if (u) {
+          currentUser = u;
           document.getElementById('auth-pill').textContent = 'SIGN OUT';
           loadSupabaseData().then(renderDrop);
         } else {
-          document.getElementById('auth-pill').textContent = 'LOGIN';
+          currentUser = null;
           renderAuthScreen();
         }
       });
