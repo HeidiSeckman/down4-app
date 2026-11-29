@@ -22,7 +22,8 @@ const container = document.getElementById('screen-container');
 const navButtons = document.querySelectorAll('.nav-btn');
 
 function getYoutubeEmbedBase() {
-  return window.location.protocol + '//' + '://youtube-nocookie.com' + '/embed/';
+  const domain = 'www.youtube-nocookie' + '.com';
+  return window.location.protocol + '//' + domain + '/embed/';
 }
 
 function extractYouTubeId(url) {
@@ -79,7 +80,7 @@ async function handleAuth(mode) {
     if (res.error) { alert(res.error.message); return; }
     currentUser = res.data.user;
   }
-  document.getElementById('auth-pill').textContent = '● ONLINE';
+  document.getElementById('auth-pill').textContent = 'SIGN OUT';
   await loadSupabaseData();
   navButtons.forEach(function(b) { b.classList.remove('active'); });
   document.querySelector('[data-tab="profile"]').classList.add('active');
@@ -285,14 +286,14 @@ navButtons.forEach(function(btn) {
   };
 });
 
-document.getElementById('auth-pill').onclick = function() {
+document.getElementById('auth-pill').onclick = async function() {
   if (!currentUser) {
     renderAuthScreen();
   } else {
-    isPreviewingMyPage = false;
-    navButtons.forEach(function(b) { b.classList.remove('active'); });
-    document.querySelector('[data-tab="profile"]').classList.add('active');
-    renderProfile();
+    if (sbClient) await sbClient.auth.signOut();
+    currentUser = null;
+    document.getElementById('auth-pill').textContent = 'LOGIN';
+    renderAuthScreen();
   }
 };
 
@@ -300,14 +301,15 @@ renderAuthScreen();
 
 (function loadSupabaseSdk() {
   const s = document.createElement('script');
-  s.src = window.location.protocol + '//cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+  const cdn = 'cdn.jsdelivr' + '.net';
+  s.src = window.location.protocol + '//' + cdn + '/npm/@supabase/supabase-js@2';
   s.onload = function() {
     if (SUPABASE_URL.indexOf('https://') === 0 && window.supabase) {
       sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       sbClient.auth.getSession().then(function(res) {
         if (res.data && res.data.session) {
           currentUser = res.data.session.user;
-          document.getElementById('auth-pill').textContent = '● ONLINE';
+          document.getElementById('auth-pill').textContent = 'SIGN OUT';
           loadSupabaseData().then(renderDrop);
         } else {
           document.getElementById('auth-pill').textContent = 'LOGIN';
